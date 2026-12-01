@@ -34,7 +34,9 @@ export interface CommandEvent {
   mode: ModeId;
 }
 
-export type Outcome = { kind: 'ok'; cmd: CommandDef } | { kind: 'error'; candidates: CommandDef[] };
+export type Outcome =
+  | { kind: 'ok'; cmd: CommandDef; negated: boolean; args: string[]; words: string[] }
+  | { kind: 'error'; candidates: CommandDef[] };
 
 const SUB_MODES: ModeId[] = ['if', 'subif', 'line', 'vlan'];
 const INVALID = "% Invalid input detected at '^' marker.";
@@ -51,7 +53,12 @@ export class Session {
   private asyncMsgs: string[] = [];
   private readonly bootAt = Date.now();
 
-  constructor(readonly device: Device) {}
+  constructor(
+    readonly device: Device,
+    opts: { booted?: boolean } = {},
+  ) {
+    this.booted = opts.booted ?? false;
+  }
 
   prompt(): string {
     if (!this.booted) return '';
@@ -301,7 +308,7 @@ export class Session {
       return;
     }
     this.events.push({ cmd: r.cmd, negated: r.negated, args: r.args, line, mode });
-    this.lastOutcome = { kind: 'ok', cmd: r.cmd };
+    this.lastOutcome = { kind: 'ok', cmd: r.cmd, negated: r.negated, args: r.args, words: r.words };
     const ctx: HandlerCtx = {
       s: this,
       d: this.device,

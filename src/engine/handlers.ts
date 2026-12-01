@@ -136,7 +136,7 @@ const SHOW: Record<string, (c: HandlerCtx) => string[]> = {
   'show-vlan': (c) => show.vlanFull(c.d),
   'show-vlan-brief': (c) => show.vlanBrief(c.d),
   'show-interfaces-trunk': (c) => show.interfacesTrunk(c.d),
-  'show-ip-nat-translations': () => [],
+  'show-ip-nat-translations': (c) => show.natTranslations(c.d),
   'show-interfaces-status': (c) => show.interfacesStatus(c.d),
   'show-interfaces-switchport': (c) => {
     const i = c.d.find(c.args[0]);

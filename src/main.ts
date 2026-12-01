@@ -5,6 +5,7 @@ import { Session } from './engine/session';
 import { Coach } from './learn/coach';
 import { Progress, type Level } from './learn/progress';
 import { renderDashboard } from './ui/dashboard';
+import { ExercisesView } from './ui/exercises';
 import { renderPanel } from './ui/panel';
 import { CliTerminal } from './ui/terminal';
 
@@ -15,6 +16,8 @@ interface Slot {
   term?: CliTerminal;
   pane?: HTMLElement;
 }
+
+type View = 'console' | 'exercises' | 'progress';
 
 function storage(): Storage | null {
   try {
@@ -28,20 +31,21 @@ const progress = new Progress(storage());
 const coach = new Coach(progress);
 
 const slots: Slot[] = [
-  { id: 'Router0', model: 'Cisco 2911', session: new Session(Device.router()) },
-  { id: 'Switch0', model: 'Cisco 2960', session: new Session(Device.switch()) },
+  { id: 'Router0', model: '2911', session: new Session(Device.router()) },
+  { id: 'Switch0', model: '2960', session: new Session(Device.switch()) },
 ];
 let active = slots[0];
 let lastLine = '';
+let view: View = 'console';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const tabs = $('#device-tabs');
 const host = $('#terminal-host');
-const title = $('#window-title');
 const panel = $('#panel');
 const dashboard = $('#dashboard');
-const levelButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-level]')];
-const viewButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-view]')];
+const levelInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="level"]')];
+const navButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-view]')];
+const exercises = new ExercisesView($('#ex-list'), $('#ex-work'), coach, progress);
 
 const refreshPanel = () => renderPanel(panel, coach, active.session, lastLine);
 
@@ -51,7 +55,7 @@ function select(slot: Slot): void {
     s.pane?.classList.toggle('hidden', s !== slot);
     tabs.querySelector(`[data-id="${s.id}"]`)?.setAttribute('aria-selected', String(s === slot));
   }
-  title.textContent = slot.id;
+  $('#window-title').textContent = slot.id;
   if (!slot.pane) {
     slot.pane = document.createElement('div');
     slot.pane.className = 'terminal-pane';
@@ -65,22 +69,27 @@ function select(slot: Slot): void {
   slot.term!.fit();
   slot.term!.refresh();
   slot.term!.focus();
+  refreshPanel();
 }
 
 function setLevel(level: Level): void {
   progress.level = level;
-  for (const b of levelButtons) b.setAttribute('aria-pressed', String(b.dataset.level === level));
+  for (const i of levelInputs) i.checked = i.value === level;
   for (const s of slots) s.term?.refresh();
+  exercises.refreshTerminals();
   refreshPanel();
-  active.term?.focus();
 }
 
-function setView(view: string): void {
-  for (const b of viewButtons) b.setAttribute('aria-selected', String(b.dataset.view === view));
-  $('#view-console').classList.toggle('hidden', view !== 'console');
-  $('#view-progress').classList.toggle('hidden', view !== 'progress');
-  if (view === 'progress') renderDashboard(dashboard, progress);
-  else select(active);
+function setView(next: View): void {
+  view = next;
+  for (const b of navButtons) b.setAttribute('aria-current', String(b.dataset.view === next));
+  for (const v of ['console', 'exercises', 'progress'] as View[]) $(`#view-${v}`).classList.toggle('hidden', v !== next);
+  if (next === 'progress') renderDashboard(dashboard, progress);
+  if (next === 'console') select(active);
+  if (next === 'exercises') {
+    exercises.renderList();
+    exercises.focus();
+  }
 }
 
 for (const slot of slots) {
@@ -88,15 +97,15 @@ for (const slot of slots) {
   b.type = 'button';
   b.setAttribute('role', 'tab');
   b.dataset.id = slot.id;
-  b.innerHTML = `<strong>${slot.id}</strong><span>${slot.model}</span>`;
+  b.innerHTML = `${slot.id} <small>${slot.model}</small>`;
   b.addEventListener('click', () => select(slot));
   tabs.append(b);
 }
-for (const b of levelButtons) b.addEventListener('click', () => setLevel(b.dataset.level as Level));
-for (const b of viewButtons) b.addEventListener('click', () => setView(b.dataset.view!));
+for (const i of levelInputs) i.addEventListener('change', () => setLevel(i.value as Level));
+for (const b of navButtons) b.addEventListener('click', () => setView(b.dataset.view as View));
 
 progress.onChange(() => {
-  if (!$('#view-progress').classList.contains('hidden')) renderDashboard(dashboard, progress);
+  if (view === 'progress') renderDashboard(dashboard, progress);
 });
 
 $('#export').addEventListener('click', () => {
@@ -118,6 +127,7 @@ importInput.addEventListener('change', async () => {
   try {
     progress.importJson(await file.text());
     setLevel(progress.level);
+    exercises.renderList();
     status.textContent = 'Progression importée.';
   } catch {
     status.textContent = 'Ce fichier n’est pas une progression IOS Trainer valide.';
@@ -138,6 +148,7 @@ resetBtn.addEventListener('click', () => {
   resetBtn.dataset.confirm = '';
   resetBtn.textContent = 'Remettre à zéro';
   progress.reset();
+  exercises.renderList();
   $('#io-status').textContent = 'Progression remise à zéro.';
 });
 

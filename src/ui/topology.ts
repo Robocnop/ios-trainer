@@ -1,0 +1,121 @@
+import { Device } from '../engine/device';
+import { fmtIp } from '../engine/ip';
+import { PcHost } from '../engine/network';
+import type { World } from '../exercises/world';
+
+const NS = 'http://www.w3.org/2000/svg';
+
+function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, text?: string) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+const shortPort = (p: string) =>
+  p.replace('GigabitEthernet', 'G').replace('FastEthernet', 'Fa');
+
+function icon(kind: 'router' | 'switch' | 'pc'): SVGGElement {
+  const g = svg('g', { class: `topo-icon topo-${kind}` });
+  if (kind === 'router') {
+    g.append(svg('ellipse', { cx: 0, cy: 0, rx: 30, ry: 20, class: 'topo-body' }));
+    for (const [x1, y1, x2, y2] of [
+      [-14, -6, -2, -6],
+      [14, 6, 2, 6],
+      [-4, -13, -4, -2],
+      [4, 13, 4, 2],
+    ]) {
+      g.append(svg('line', { x1, y1, x2, y2, class: 'topo-glyph' }));
+    }
+  } else if (kind === 'switch') {
+    g.append(svg('rect', { x: -32, y: -16, width: 64, height: 32, rx: 5, class: 'topo-body' }));
+    for (const [x1, y, x2] of [
+      [-18, -6, 18],
+      [18, 6, -18],
+    ]) {
+      g.append(svg('line', { x1, y1: y, x2, y2: y, class: 'topo-glyph' }));
+    }
+  } else {
+    g.append(svg('rect', { x: -22, y: -20, width: 44, height: 30, rx: 3, class: 'topo-body' }));
+    g.append(svg('rect', { x: -17, y: -15, width: 34, height: 20, rx: 1, class: 'topo-screen' }));
+    g.append(svg('rect', { x: -12, y: 12, width: 24, height: 5, rx: 1, class: 'topo-body' }));
+  }
+  return g;
+}
+
+export function renderTopology(
+  host: HTMLElement,
+  world: World,
+  selected: string,
+  onSelect: (id: string) => void,
+): void {
+  const root = svg('svg', { viewBox: '0 0 800 310', class: 'topology', role: 'img', 'aria-label': 'Topologie du scénario' });
+  const pos = new Map(world.specs.map((s) => [s.id, { x: s.x ?? 400, y: s.y ?? 170 }]));
+  const portUp = (node: string, iface: string): boolean => {
+    const n = world.nodes.get(node);
+    if (n instanceof PcHost) return world.network?.peerUp(node, iface) ?? false;
+    const i = n?.find(iface);
+    return !!n && !!i && n.state(i).protocol === 'up';
+  };
+
+  for (const [a, b] of world.exercise.links ?? []) {
+    const [an, ai] = a.split(':');
+    const [bn, bi] = b.split(':');
+    const pa = pos.get(an)!;
+    const pb = pos.get(bn)!;
+    const upA = portUp(an, ai);
+    const upB = portUp(bn, bi);
+    root.append(svg('line', { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: `topo-link ${upA && upB ? 'up' : 'down'}` }));
+    for (const [p, q, iface, up] of [
+      [pa, pb, ai, upA],
+      [pb, pa, bi, upB],
+    ] as const) {
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const lx = p.x + (dx / len) * 56;
+      const ly = p.y + (dy / len) * 56;
+      let nx = -dy / len;
+      let ny = dx / len;
+      if (ny > 0 || (ny === 0 && nx > 0)) {
+        nx = -nx;
+        ny = -ny;
+      }
+      root.append(svg('circle', { cx: lx, cy: ly, r: 6, class: `topo-led ${up ? 'up' : 'down'}` }));
+      root.append(svg('text', { x: lx + nx * 18, y: ly + ny * 18 + 5, class: 'topo-port' }, shortPort(iface)));
+    }
+  }
+
+  for (const spec of world.specs) {
+    const p = pos.get(spec.id)!;
+    const node = world.nodes.get(spec.id);
+    const clickable = node instanceof Device;
+    const g = svg('g', {
+      class: `topo-node${spec.id === selected ? ' selected' : ''}${clickable ? ' clickable' : ''}`,
+      transform: `translate(${p.x} ${p.y})`,
+    });
+    if (clickable) {
+      g.setAttribute('tabindex', '0');
+      g.setAttribute('role', 'button');
+      g.setAttribute('aria-label', `Ouvrir la CLI de ${spec.id}`);
+      g.addEventListener('click', () => onSelect(spec.id));
+      g.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(spec.id);
+        }
+      });
+    }
+    g.append(svg('rect', { x: -44, y: -32, width: 88, height: 64, rx: 10, class: 'topo-hit' }));
+    g.append(icon(spec.kind));
+    const label = node instanceof Device ? node.hostname : spec.id;
+    g.append(svg('text', { x: 0, y: 48, class: 'topo-label' }, label));
+    if (spec.verrouille) g.append(svg('text', { x: 0, y: 66, class: 'topo-sub' }, 'préconfiguré'));
+    if (node instanceof PcHost && node.ip !== null) {
+      g.append(svg('text', { x: 0, y: 66, class: 'topo-sub' }, fmtIp(node.ip)));
+      if (node.gateway !== null) g.append(svg('text', { x: 0, y: 83, class: 'topo-sub' }, `gw ${fmtIp(node.gateway)}`));
+    }
+    root.append(g);
+  }
+  host.replaceChildren(root);
+}

@@ -60,6 +60,22 @@ export interface IfaceState {
   protocol: 'up' | 'down';
 }
 
+export interface NatTranslation {
+  insideLocal: number;
+  insideGlobal: number;
+  outside: number;
+  id: number;
+}
+
+export interface PingResult {
+  ok: boolean;
+  newArp: boolean;
+}
+
+export interface NetworkLike {
+  pingFrom(d: Device, addr: number): PingResult;
+}
+
 export interface DeviceOptions {
   hostname?: string;
   connected?: string[];
@@ -152,6 +168,10 @@ export class Device {
   con: LineCfg = { password: null, login: 'none', transport: null };
   vty: LineCfg[] = Array.from({ length: 16 }, () => ({ password: null, login: 'login' as const, transport: null }));
   startup: string[] | null = null;
+  natTable: NatTranslation[] = [];
+  network: NetworkLike | null = null;
+  /** Renseigné par la topologie : vrai si l'équipement en face du câble n'est pas éteint. */
+  peerUp: ((iface: string) => boolean) | null = null;
 
   private constructor(
     readonly kind: DeviceKind,
@@ -243,8 +263,12 @@ export class Device {
         return { status: 'up', protocol: this.vlanActive(v) ? 'up' : 'down' };
       }
       default:
-        return i.connected ? up : down;
+        return this.linkUp(i) ? up : down;
     }
+  }
+
+  linkUp(i: Iface): boolean {
+    return i.connected && (this.peerUp ? this.peerUp(i.name) : true);
   }
 
   snapshot(): Map<string, IfaceState> {

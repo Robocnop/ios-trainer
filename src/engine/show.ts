@@ -377,15 +377,36 @@ export function interfaceSwitchport(d: Device, i: Iface): string[] {
 }
 
 export function ping(d: Device, addr: number): string[] {
-  const own = d.ownsIp(addr);
-  const success = !!own && d.state(own).protocol === 'up';
+  let result = { ok: false, newArp: false };
+  if (d.network) {
+    result = d.network.pingFrom(d, addr);
+  } else {
+    const own = d.ownsIp(addr);
+    result.ok = !!own && d.state(own).protocol === 'up';
+  }
+  // Packet Tracer perd le premier écho pendant la résolution ARP d'un nouveau voisin.
+  const marks = !result.ok ? '.....' : result.newArp ? '.!!!!' : '!!!!!';
+  const received = [...marks].filter((c) => c === '!').length;
   return [
     'Type escape sequence to abort.',
     `Sending 5, 100-byte ICMP Echos to ${fmtIp(addr)}, timeout is 2 seconds:`,
-    success ? '!!!!!' : '.....',
-    success
-      ? 'Success rate is 100 percent (5/5), round-trip min/avg/max = 0/0/0 ms'
+    marks,
+    received
+      ? `Success rate is ${received * 20} percent (${received}/5), round-trip min/avg/max = 0/0/1 ms`
       : 'Success rate is 0 percent (0/5)',
     '',
   ];
+}
+
+export function natTranslations(d: Device): string[] {
+  if (!d.natTable.length) return [];
+  const out = ['Pro  Inside global     Inside local       Outside local      Outside global'];
+  for (const t of d.natTable) {
+    const g = `${fmtIp(t.insideGlobal)}:${t.id}`;
+    const l = `${fmtIp(t.insideLocal)}:${t.id}`;
+    const o = `${fmtIp(t.outside)}:${t.id}`;
+    out.push(`icmp ${g.padEnd(18)}${l.padEnd(19)}${o.padEnd(19)}${o}`);
+  }
+  out.push('');
+  return out;
 }

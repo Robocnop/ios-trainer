@@ -1,0 +1,168 @@
+[
+  {
+    "id": "d-shutdown",
+    "type": "depannage",
+    "titre": "Le LAN ne répond plus",
+    "theme": "interfaces-routeur",
+    "source": "p. 2, p. 4",
+    "appareil": "router",
+    "setup": ["enable", "configure terminal", "hostname R1", "interface GigabitEthernet0/0", "ip address 192.168.1.1 255.255.255.0", "end", "disable"],
+    "consigne": "Les PC du réseau 192.168.1.0/24 n'arrivent plus à joindre leur passerelle R1 (192.168.1.1). Trouve la cause avec les commandes show et corrige-la.",
+    "objectifs": [
+      { "texte": "G0/0 garde 192.168.1.1/24", "check": { "type": "ifaceIp", "iface": "GigabitEthernet0/0", "ip": "192.168.1.1", "mask": "255.255.255.0" } },
+      { "texte": "G0/0 est activée", "check": { "type": "ifaceUp", "iface": "GigabitEthernet0/0" } }
+    ],
+    "correction": ["enable", "show ip interface brief", "configure terminal", "interface GigabitEthernet0/0", "no shutdown"],
+    "explication": "« show ip interface brief » montre G0/0 en « administratively down » : l'interface n'a jamais été activée. Il manquait « no shutdown »."
+  },
+  {
+    "id": "d-masque",
+    "type": "depannage",
+    "titre": "Mauvais masque",
+    "theme": "interfaces-routeur",
+    "source": "p. 2",
+    "appareil": "router",
+    "setup": ["enable", "configure terminal", "hostname R1", "interface GigabitEthernet0/0", "ip address 192.168.1.1 255.255.0.0", "no shutdown", "end", "disable"],
+    "consigne": "Le plan d'adressage prévoit le réseau 192.168.1.0/24 pour le LAN de R1 (passerelle 192.168.1.1). Quelque chose cloche dans la configuration de G0/0 : corrige-le.",
+    "objectifs": [
+      { "texte": "G0/0 en 192.168.1.1 255.255.255.0", "check": { "type": "ifaceIp", "iface": "GigabitEthernet0/0", "ip": "192.168.1.1", "mask": "255.255.255.0" } },
+      { "texte": "G0/0 reste activée", "check": { "type": "ifaceUp", "iface": "GigabitEthernet0/0" } }
+    ],
+    "correction": ["enable", "show running-config", "configure terminal", "interface GigabitEthernet0/0", "ip address 192.168.1.1 255.255.255.0"],
+    "explication": "Le masque était 255.255.0.0 (/16). Retaper « ip address » remplace l'adresse et le masque, pas besoin de « no ip address » avant."
+  },
+  {
+    "id": "d-route",
+    "type": "depannage",
+    "titre": "Route statique erronée",
+    "theme": "routage-statique",
+    "source": "p. 2",
+    "appareil": "router",
+    "setup": [
+      "enable",
+      "configure terminal",
+      "hostname R1",
+      "interface GigabitEthernet0/0",
+      "ip address 192.168.1.1 255.255.255.0",
+      "no shutdown",
+      "exit",
+      "ip route 192.168.2.0 255.255.255.0 192.168.1.3",
+      "end",
+      "disable"
+    ],
+    "consigne": "Le réseau 192.168.2.0/24 est derrière le routeur voisin 192.168.1.2, mais R1 n'arrive pas à le joindre. Vérifie la table de routage et corrige.",
+    "objectifs": [
+      { "texte": "L'ancienne route via 192.168.1.3 est supprimée", "check": { "type": "noRoute", "net": "192.168.2.0", "mask": "255.255.255.0", "nextHop": "192.168.1.3" } },
+      { "texte": "Route 192.168.2.0/24 via 192.168.1.2", "check": { "type": "route", "net": "192.168.2.0", "mask": "255.255.255.0", "nextHop": "192.168.1.2" } }
+    ],
+    "correction": [
+      "enable",
+      "show ip route",
+      "configure terminal",
+      "no ip route 192.168.2.0 255.255.255.0 192.168.1.3",
+      "ip route 192.168.2.0 255.255.255.0 192.168.1.2"
+    ],
+    "explication": "Contrairement à « ip address », une nouvelle « ip route » s'ajoute aux autres : il faut supprimer la mauvaise avec « no ip route … »."
+  },
+  {
+    "id": "d-nat",
+    "type": "depannage",
+    "titre": "NAT inversé",
+    "theme": "nat",
+    "source": "p. 3",
+    "appareil": "router",
+    "setup": [
+      "enable",
+      "configure terminal",
+      "hostname R1",
+      "access-list 1 permit 192.168.1.0 0.0.0.255",
+      "interface GigabitEthernet0/0",
+      "ip address 192.168.1.1 255.255.255.0",
+      "ip nat outside",
+      "no shutdown",
+      "exit",
+      "interface GigabitEthernet0/1",
+      "ip address 203.0.113.1 255.255.255.0",
+      "ip nat inside",
+      "no shutdown",
+      "exit",
+      "ip nat inside source list 1 interface GigabitEthernet0/1 overload",
+      "end",
+      "disable"
+    ],
+    "consigne": "Le LAN (192.168.1.0/24) est sur G0/0 et Internet sur G0/1. Le NAT ne traduit rien : retrouve l'erreur dans la configuration.",
+    "objectifs": [
+      { "texte": "G0/0 en ip nat inside", "check": { "type": "nat", "iface": "GigabitEthernet0/0", "side": "inside" } },
+      { "texte": "G0/1 en ip nat outside", "check": { "type": "nat", "iface": "GigabitEthernet0/1", "side": "outside" } },
+      { "texte": "Règle overload conservée", "check": { "type": "natOverload", "list": 1, "iface": "GigabitEthernet0/1" } }
+    ],
+    "correction": [
+      "enable",
+      "show running-config",
+      "configure terminal",
+      "interface GigabitEthernet0/0",
+      "ip nat inside",
+      "exit",
+      "interface GigabitEthernet0/1",
+      "ip nat outside"
+    ],
+    "explication": "inside et outside étaient inversés. Une interface ne peut être que l'un des deux : taper « ip nat inside » remplace « ip nat outside »."
+  },
+  {
+    "id": "d-vlan-port",
+    "type": "depannage",
+    "titre": "Port dans le mauvais VLAN",
+    "theme": "vlan",
+    "source": "p. 6-7",
+    "appareil": "switch",
+    "setup": [
+      "enable",
+      "configure terminal",
+      "hostname S1",
+      "vlan 10",
+      "name Ventes",
+      "vlan 20",
+      "exit",
+      "interface FastEthernet0/1",
+      "switchport mode access",
+      "switchport access vlan 20",
+      "end",
+      "disable"
+    ],
+    "consigne": "Le PC du service Ventes branché sur Fa0/1 ne communique pas avec les autres postes du VLAN Ventes. Trouve et corrige l'erreur.",
+    "objectifs": [{ "texte": "Fa0/1 en accès dans le VLAN 10", "check": { "type": "access", "iface": "FastEthernet0/1", "vlan": 10 } }],
+    "correction": ["enable", "show vlan brief", "configure terminal", "interface FastEthernet0/1", "switchport access vlan 10"],
+    "explication": "« show vlan brief » montre Fa0/1 dans le VLAN 20 au lieu du VLAN 10 (Ventes)."
+  },
+  {
+    "id": "d-dot1q",
+    "type": "depannage",
+    "titre": "Sous-interface mal étiquetée",
+    "theme": "sous-interfaces",
+    "source": "p. 3",
+    "appareil": "router",
+    "setup": [
+      "enable",
+      "configure terminal",
+      "hostname R1",
+      "interface GigabitEthernet0/0",
+      "no shutdown",
+      "interface GigabitEthernet0/0.10",
+      "encapsulation dot1Q 20",
+      "ip address 192.168.10.1 255.255.255.0",
+      "interface GigabitEthernet0/0.20",
+      "encapsulation dot1Q 20",
+      "ip address 192.168.20.1 255.255.255.0",
+      "end",
+      "disable"
+    ],
+    "consigne": "Les postes du VLAN 10 (192.168.10.0/24) ne joignent pas leur passerelle 192.168.10.1, ceux du VLAN 20 fonctionnent. Corrige la configuration de R1.",
+    "objectifs": [
+      { "texte": "G0/0.10 en dot1Q 10", "check": { "type": "encap", "iface": "GigabitEthernet0/0.10", "vlan": 10 } },
+      { "texte": "G0/0.10 garde 192.168.10.1/24", "check": { "type": "ifaceIp", "iface": "GigabitEthernet0/0.10", "ip": "192.168.10.1", "mask": "255.255.255.0" } },
+      { "texte": "G0/0.20 reste en dot1Q 20", "check": { "type": "encap", "iface": "GigabitEthernet0/0.20", "vlan": 20 } }
+    ],
+    "correction": ["enable", "show running-config", "configure terminal", "interface GigabitEthernet0/0.10", "encapsulation dot1Q 10"],
+    "explication": "La sous-interface .10 était étiquetée pour le VLAN 20 : le numéro de sous-interface n'a pas d'effet, seule l'encapsulation compte."
+  }
+]

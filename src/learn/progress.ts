@@ -11,10 +11,19 @@ export interface CmdProgress {
   lastError: number;
 }
 
+export type ExerciseStatus = 'nouveau' | 'reussi' | 'echoue';
+
+export interface ExerciseRecord {
+  status: 'reussi' | 'echoue';
+  attempts: number;
+  at: number;
+}
+
 export interface ProgressData {
   version: 1;
   level: Level;
   commands: Record<string, CmdProgress>;
+  exercises?: Record<string, ExerciseRecord>;
 }
 
 const MIN = 60_000;
@@ -125,6 +134,22 @@ export class Progress {
     p.lastError = t;
     p.box = Math.max(0, Math.min(p.box - 1, MASTERED_BOX - 1));
     p.next = t;
+    this.save();
+  }
+
+  exerciseStatus(id: string): ExerciseStatus {
+    return this.data.exercises?.[id]?.status ?? 'nouveau';
+  }
+
+  /** Une réussite reste acquise : un échec ultérieur n'efface pas l'exercice déjà réussi. */
+  recordExercise(id: string, success: boolean): void {
+    const all = (this.data.exercises ??= {});
+    const prev = all[id];
+    all[id] = {
+      status: success || prev?.status === 'reussi' ? 'reussi' : 'echoue',
+      attempts: (prev?.attempts ?? 0) + 1,
+      at: this.now(),
+    };
     this.save();
   }
 

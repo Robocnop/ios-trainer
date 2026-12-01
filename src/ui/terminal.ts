@@ -27,6 +27,7 @@ export class CliTerminal {
     private readonly session: Session,
     private readonly coach: Coach | null = null,
     private readonly onInput: (line: string) => void = () => undefined,
+    private readonly onSubmitted: () => void = () => undefined,
   ) {
     this.term = new Terminal({
       cursorBlink: true,
@@ -40,12 +41,27 @@ export class CliTerminal {
     this.fit();
     new ResizeObserver(() => this.fit()).observe(container);
     this.term.onData((data) => this.onData(data));
-    this.output(session.bootBanner(), () => this.showPrompt());
+    this.output(session.booted ? [] : session.bootBanner(), () => this.showPrompt());
   }
 
   fit(): void {
     try {
       this.fitAddon.fit();
+      // Les sorties IOS sont mises en forme pour 80 colonnes : on réduit la police plutôt que de les couper.
+      const opts = this.term.options;
+      while (this.term.cols < 80 && (opts.fontSize ?? 15) > 11) {
+        opts.fontSize = (opts.fontSize ?? 15) - 1;
+        this.fitAddon.fit();
+      }
+      while (this.term.cols >= 96 && (opts.fontSize ?? 15) < 15) {
+        opts.fontSize = (opts.fontSize ?? 15) + 1;
+        this.fitAddon.fit();
+        if (this.term.cols < 80) {
+          opts.fontSize -= 1;
+          this.fitAddon.fit();
+          break;
+        }
+      }
     } catch {
       /* conteneur masqué : la taille sera recalculée à l'affichage */
     }
@@ -253,6 +269,7 @@ export class CliTerminal {
     this.coach?.record(s.lastOutcome, this.usedHelp);
     this.usedHelp = false;
     this.output(lines, () => this.showPrompt());
+    this.onSubmitted();
   }
 
   private helpAllowed(): boolean {

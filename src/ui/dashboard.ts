@@ -1,4 +1,5 @@
 import { COMMANDS, THEMES } from '../engine/data';
+import { EXERCISES, TYPE_INFO } from '../exercises/data';
 import { commandLabel } from '../learn/coach';
 import { MASTERED_BOX, type Progress, type Status } from '../learn/progress';
 import { el, STATUS_LABEL, statusChip } from './panel';
@@ -46,6 +47,23 @@ export function renderDashboard(root: HTMLElement, progress: Progress): void {
       text: `Une commande devient « maîtrisée » après ${MASTERED_BOX} réussites sans Tab ni ? (mode Entraînement ou Examen), espacées dans le temps. Elle repasse « à revoir » après une erreur ou quand sa date de révision arrive.`,
     }),
   );
+
+  const exGrid = el('div', { class: 'stat-grid' });
+  for (const [type, info] of Object.entries(TYPE_INFO)) {
+    const items = EXERCISES.filter((e) => e.type === type);
+    const ok = items.filter((e) => progress.exerciseStatus(e.id) === 'reussi').length;
+    const ko = items.filter((e) => progress.exerciseStatus(e.id) === 'echoue').length;
+    exGrid.append(
+      el(
+        'div',
+        { class: 'stat' },
+        el('span', { class: 'stat-label', text: info.label }),
+        el('span', { class: 'stat-value', text: `${ok}/${items.length}` }),
+        el('span', { class: 'muted small', text: ko ? `${ko} à refaire` : 'réussis' }),
+      ),
+    );
+  }
+  const exCard = el('section', { class: 'card' }, el('h2', { text: 'Exercices' }), exGrid);
 
   const themes = THEMES.map((t) => {
     const cmds = COMMANDS.filter((c) => c.theme === t.id);
@@ -101,5 +119,5 @@ export function renderDashboard(root: HTMLElement, progress: Progress): void {
     return details;
   });
 
-  root.replaceChildren(summary, ...themes);
+  root.replaceChildren(summary, exCard, ...themes);
 }

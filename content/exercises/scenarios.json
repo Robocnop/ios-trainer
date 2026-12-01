@@ -1,0 +1,184 @@
+[
+  {
+    "id": "s-deux-routeurs",
+    "type": "scenario",
+    "titre": "Deux sites reliés par des routes statiques",
+    "theme": "routage-statique",
+    "source": "p. 2-4",
+    "consigne": "PC1 (192.168.1.10) est derrière R1, PC2 (192.168.2.10) derrière R2. Les routeurs sont reliés par 10.0.0.0/30 (R1 = .1, R2 = .2). Adresse les interfaces, active-les et ajoute les routes statiques pour que PC1 et PC2 communiquent. Clique sur un routeur pour ouvrir sa CLI.",
+    "devices": [
+      { "id": "PC1", "kind": "pc", "x": 90, "y": 170, "ip": "192.168.1.10", "mask": "255.255.255.0", "gateway": "192.168.1.1" },
+      { "id": "R1", "kind": "router", "x": 290, "y": 90, "hostname": "R1" },
+      { "id": "R2", "kind": "router", "x": 510, "y": 90, "hostname": "R2" },
+      { "id": "PC2", "kind": "pc", "x": 710, "y": 170, "ip": "192.168.2.10", "mask": "255.255.255.0", "gateway": "192.168.2.1" }
+    ],
+    "links": [
+      ["PC1:FastEthernet0", "R1:GigabitEthernet0/0"],
+      ["R1:GigabitEthernet0/1", "R2:GigabitEthernet0/1"],
+      ["R2:GigabitEthernet0/0", "PC2:FastEthernet0"]
+    ],
+    "objectifs": [
+      { "texte": "R1 G0/0 en 192.168.1.1/24", "check": { "device": "R1", "type": "ifaceIp", "iface": "GigabitEthernet0/0", "ip": "192.168.1.1", "mask": "255.255.255.0" } },
+      { "texte": "R1 G0/1 en 10.0.0.1/30", "check": { "device": "R1", "type": "ifaceIp", "iface": "GigabitEthernet0/1", "ip": "10.0.0.1", "mask": "255.255.255.252" } },
+      { "texte": "R2 G0/0 en 192.168.2.1/24", "check": { "device": "R2", "type": "ifaceIp", "iface": "GigabitEthernet0/0", "ip": "192.168.2.1", "mask": "255.255.255.0" } },
+      { "texte": "R2 G0/1 en 10.0.0.2/30", "check": { "device": "R2", "type": "ifaceIp", "iface": "GigabitEthernet0/1", "ip": "10.0.0.2", "mask": "255.255.255.252" } },
+      { "texte": "R1 connaît 192.168.2.0/24", "check": { "device": "R1", "type": "route", "net": "192.168.2.0", "mask": "255.255.255.0", "nextHop": "10.0.0.2" } },
+      { "texte": "R2 connaît 192.168.1.0/24", "check": { "device": "R2", "type": "route", "net": "192.168.1.0", "mask": "255.255.255.0", "nextHop": "10.0.0.1" } },
+      { "texte": "PC1 joint PC2 (ping)", "check": { "type": "ping", "from": "PC1", "to": "192.168.2.10" } }
+    ],
+    "correction": {
+      "R1": [
+        "enable",
+        "configure terminal",
+        "interface GigabitEthernet0/0",
+        "ip address 192.168.1.1 255.255.255.0",
+        "no shutdown",
+        "interface GigabitEthernet0/1",
+        "ip address 10.0.0.1 255.255.255.252",
+        "no shutdown",
+        "exit",
+        "ip route 192.168.2.0 255.255.255.0 10.0.0.2"
+      ],
+      "R2": [
+        "enable",
+        "configure terminal",
+        "interface GigabitEthernet0/0",
+        "ip address 192.168.2.1 255.255.255.0",
+        "no shutdown",
+        "interface GigabitEthernet0/1",
+        "ip address 10.0.0.2 255.255.255.252",
+        "no shutdown",
+        "exit",
+        "ip route 192.168.1.0 255.255.255.0 10.0.0.1"
+      ]
+    },
+    "explication": "Chaque routeur ne connaît que ses réseaux connectés : il faut une route dans chaque sens, sinon la réponse au ping ne revient pas. Teste depuis R1 avec « ping 192.168.2.10 »."
+  },
+  {
+    "id": "s-router-on-a-stick",
+    "type": "scenario",
+    "titre": "Deux VLANs routés par un trunk",
+    "theme": "sous-interfaces",
+    "source": "p. 3-7",
+    "consigne": "PC1 (VLAN 10, 192.168.10.10) est sur Fa0/1 de S1, PC2 (VLAN 20, 192.168.20.10) sur Fa0/2. S1 est relié à R1 par G0/1 ↔ G0/0. Configure les VLANs et le trunk sur S1, puis les sous-interfaces sur R1 (passerelles .1) pour que PC1 et PC2 communiquent.",
+    "devices": [
+      { "id": "R1", "kind": "router", "x": 130, "y": 150, "hostname": "R1" },
+      { "id": "S1", "kind": "switch", "x": 400, "y": 150, "hostname": "S1" },
+      { "id": "PC1", "kind": "pc", "x": 670, "y": 60, "ip": "192.168.10.10", "mask": "255.255.255.0", "gateway": "192.168.10.1" },
+      { "id": "PC2", "kind": "pc", "x": 670, "y": 230, "ip": "192.168.20.10", "mask": "255.255.255.0", "gateway": "192.168.20.1" }
+    ],
+    "links": [
+      ["R1:GigabitEthernet0/0", "S1:GigabitEthernet0/1"],
+      ["S1:FastEthernet0/1", "PC1:FastEthernet0"],
+      ["S1:FastEthernet0/2", "PC2:FastEthernet0"]
+    ],
+    "objectifs": [
+      { "texte": "S1 : VLAN 10 et VLAN 20 créés", "check": { "device": "S1", "type": "vlan", "id": 20 } },
+      { "texte": "S1 : Fa0/1 en accès VLAN 10", "check": { "device": "S1", "type": "access", "iface": "FastEthernet0/1", "vlan": 10 } },
+      { "texte": "S1 : Fa0/2 en accès VLAN 20", "check": { "device": "S1", "type": "access", "iface": "FastEthernet0/2", "vlan": 20 } },
+      { "texte": "S1 : G0/1 en trunk", "check": { "device": "S1", "type": "trunk", "iface": "GigabitEthernet0/1" } },
+      { "texte": "R1 : G0/0.10 en dot1Q 10, 192.168.10.1/24", "check": { "device": "R1", "type": "ifaceIp", "iface": "GigabitEthernet0/0.10", "ip": "192.168.10.1", "mask": "255.255.255.0" } },
+      { "texte": "R1 : G0/0.20 en dot1Q 20, 192.168.20.1/24", "check": { "device": "R1", "type": "ifaceIp", "iface": "GigabitEthernet0/0.20", "ip": "192.168.20.1", "mask": "255.255.255.0" } },
+      { "texte": "R1 : G0/0 activée", "check": { "device": "R1", "type": "ifaceUp", "iface": "GigabitEthernet0/0" } },
+      { "texte": "PC1 joint PC2 (ping)", "check": { "type": "ping", "from": "PC1", "to": "192.168.20.10" } }
+    ],
+    "correction": {
+      "S1": [
+        "enable",
+        "configure terminal",
+        "vlan 10",
+        "name Ventes",
+        "vlan 20",
+        "exit",
+        "interface FastEthernet0/1",
+        "switchport mode access",
+        "switchport access vlan 10",
+        "interface FastEthernet0/2",
+        "switchport mode access",
+        "switchport access vlan 20",
+        "interface GigabitEthernet0/1",
+        "switchport mode trunk",
+        "switchport trunk allowed vlan 10,20"
+      ],
+      "R1": [
+        "enable",
+        "configure terminal",
+        "interface GigabitEthernet0/0",
+        "no shutdown",
+        "interface GigabitEthernet0/0.10",
+        "encapsulation dot1Q 10",
+        "ip address 192.168.10.1 255.255.255.0",
+        "interface GigabitEthernet0/0.20",
+        "encapsulation dot1Q 20",
+        "ip address 192.168.20.1 255.255.255.0"
+      ]
+    },
+    "explication": "Le trunk transporte les deux VLANs étiquetés jusqu'au routeur ; chaque sous-interface reçoit le trafic d'un VLAN grâce à « encapsulation dot1Q » et sert de passerelle à ce VLAN."
+  },
+  {
+    "id": "s-nat-internet",
+    "type": "scenario",
+    "titre": "Accès Internet avec NAT Overload",
+    "theme": "nat",
+    "source": "p. 2-4",
+    "consigne": "PC1 (192.168.1.10) doit joindre le serveur 8.8.8.8. R1 : G0/0 = 192.168.1.1/24 (LAN), G0/1 = 203.0.113.1/30 (vers le FAI). Le routeur du FAI est déjà configuré et ne connaît pas ton réseau privé : configure l'adressage, la route par défaut et le NAT Overload sur R1. Dès que la connectivité fonctionne, PC1 envoie un ping (visible avec « show ip nat translations »).",
+    "devices": [
+      { "id": "PC1", "kind": "pc", "x": 90, "y": 170, "ip": "192.168.1.10", "mask": "255.255.255.0", "gateway": "192.168.1.1" },
+      { "id": "R1", "kind": "router", "x": 290, "y": 90, "hostname": "R1" },
+      {
+        "id": "FAI",
+        "kind": "router",
+        "x": 510,
+        "y": 90,
+        "hostname": "FAI",
+        "verrouille": true,
+        "setup": [
+          "enable",
+          "configure terminal",
+          "interface GigabitEthernet0/1",
+          "ip address 203.0.113.2 255.255.255.252",
+          "no shutdown",
+          "interface GigabitEthernet0/0",
+          "ip address 8.8.8.1 255.255.255.0",
+          "no shutdown",
+          "end",
+          "disable"
+        ]
+      },
+      { "id": "Serveur", "kind": "pc", "x": 710, "y": 170, "ip": "8.8.8.8", "mask": "255.255.255.0", "gateway": "8.8.8.1" }
+    ],
+    "links": [
+      ["PC1:FastEthernet0", "R1:GigabitEthernet0/0"],
+      ["R1:GigabitEthernet0/1", "FAI:GigabitEthernet0/1"],
+      ["FAI:GigabitEthernet0/0", "Serveur:FastEthernet0"]
+    ],
+    "objectifs": [
+      { "texte": "R1 G0/0 en 192.168.1.1/24", "check": { "device": "R1", "type": "ifaceIp", "iface": "GigabitEthernet0/0", "ip": "192.168.1.1", "mask": "255.255.255.0" } },
+      { "texte": "R1 G0/1 en 203.0.113.1/30", "check": { "device": "R1", "type": "ifaceIp", "iface": "GigabitEthernet0/1", "ip": "203.0.113.1", "mask": "255.255.255.252" } },
+      { "texte": "Route par défaut vers 203.0.113.2", "check": { "device": "R1", "type": "route", "net": "0.0.0.0", "mask": "0.0.0.0", "nextHop": "203.0.113.2" } },
+      { "texte": "ACL 1 pour 192.168.1.0/24", "check": { "device": "R1", "type": "acl", "list": 1, "net": "192.168.1.0", "wildcard": "0.0.0.255" } },
+      { "texte": "G0/0 inside, G0/1 outside", "check": { "device": "R1", "type": "nat", "iface": "GigabitEthernet0/1", "side": "outside" } },
+      { "texte": "NAT overload sur G0/1", "check": { "device": "R1", "type": "natOverload", "list": 1, "iface": "GigabitEthernet0/1" } },
+      { "texte": "PC1 joint 8.8.8.8 (ping)", "check": { "type": "ping", "from": "PC1", "to": "8.8.8.8" } }
+    ],
+    "correction": {
+      "R1": [
+        "enable",
+        "configure terminal",
+        "access-list 1 permit 192.168.1.0 0.0.0.255",
+        "interface GigabitEthernet0/0",
+        "ip address 192.168.1.1 255.255.255.0",
+        "ip nat inside",
+        "no shutdown",
+        "interface GigabitEthernet0/1",
+        "ip address 203.0.113.1 255.255.255.252",
+        "ip nat outside",
+        "no shutdown",
+        "exit",
+        "ip route 0.0.0.0 0.0.0.0 203.0.113.2",
+        "ip nat inside source list 1 interface GigabitEthernet0/1 overload"
+      ]
+    },
+    "explication": "Sans NAT, le serveur répondrait à 192.168.1.10, une adresse privée que le FAI ne sait pas router. Avec l'overload, PC1 sort avec l'adresse 203.0.113.1 de G0/1 et la réponse revient au routeur, qui la retraduit."
+  }
+]
