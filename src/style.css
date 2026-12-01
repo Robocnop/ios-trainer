@@ -269,12 +269,6 @@ pre {
   background: var(--sidebar-2);
 }
 
-.sidebar-foot {
-  margin-top: auto;
-  padding: 0 6px;
-  font-size: 0.75rem;
-  color: var(--sidebar-muted);
-}
 
 .main {
   min-width: 0;
@@ -1141,8 +1135,7 @@ td.num {
     width: 100%;
   }
 
-  .levels small,
-  .sidebar-foot {
+  .levels small {
     display: none;
   }
 
@@ -1167,5 +1160,378 @@ td.num {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+/* ---------- Connexion ---------- */
+
+.login {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px max(16px, env(safe-area-inset-left));
+  background:
+    radial-gradient(circle at 20% 15%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 45%),
+    var(--sidebar);
+  color: var(--sidebar-text);
+}
+
+.login-card {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 32px 28px;
+  border-radius: 16px;
+  background: var(--sidebar-2);
+  border: 1px solid rgb(255 255 255 / 8%);
+  text-align: center;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 35%);
+}
+
+.login-card .muted {
+  color: var(--sidebar-muted);
+}
+
+.login-logo {
+  width: 56px;
+  height: 56px;
+}
+
+.login-logo rect,
+.brand rect {
+  fill: var(--accent);
+}
+
+.login-logo path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.btn-discord {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: #5865f2;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.btn-discord:hover {
+  background: #4752c4;
+}
+
+.btn-discord svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+.btn-discord.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.login-message {
+  min-height: 1.2em;
+  color: #fbbf24;
+  font-size: 0.9rem;
+}
+
+/* ---------- Compte ---------- */
+
+.user-chip {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--sidebar-2);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.identity > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.identity strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avatar {
+  border-radius: 50%;
+  flex: none;
+  background: var(--sidebar);
+}
+
+.sync {
+  font-size: 0.75rem;
+  color: var(--sidebar-muted);
+}
+
+.sync::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--sidebar-muted);
+}
+
+.sync-ok::before { background: #4ade80; }
+.sync-offline::before { background: #f0a03c; }
+.sync-sync::before { background: #2bb6cf; }
+
+.link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sidebar-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Admin ---------- */
+
+.mono {
+  font-family: var(--mono);
+}
+
+.ok-text {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.warn-text {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.admin-table td {
+  vertical-align: middle;
+}
+
+.admin-table .identity > div span {
+  color: var(--muted);
+}
+
+tr.clickable {
+  cursor: pointer;
+}
+
+tr.clickable:hover,
+tr.clickable:focus-visible {
+  background: var(--surface-2);
+}
+
+.admin-user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  font-size: 0.88rem;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* ---------- Barre de touches (écrans tactiles) ---------- */
+
+.keybar {
+  display: none;
+  gap: 6px;
+  padding-top: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.keybar button {
+  flex: none;
+  min-width: 44px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: 600 0.9rem var(--mono);
+  touch-action: manipulation;
+}
+
+.keybar button:active {
+  background: var(--accent-soft);
+}
+
+@media (pointer: coarse) {
+  .keybar {
+    display: flex;
+  }
+}
+
+/* ---------- Téléphone ---------- */
+
+@media (max-width: 960px) {
+  .app {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .sidebar {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+  }
+
+  .brand span {
+    display: none;
+  }
+
+  .nav {
+    order: 3;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .nav button {
+    flex: none;
+    padding: 7px 10px;
+  }
+
+  .levels {
+    order: 4;
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .levels legend {
+    display: none;
+  }
+
+  .levels label {
+    flex: 1;
+    justify-content: center;
+    padding: 6px;
+    font-size: 0.85rem;
+  }
+
+  .levels input {
+    display: none;
+  }
+
+  .levels label:has(input:checked) {
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  .user-chip {
+    margin: 0 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 8px;
+  }
+
+  .user-chip .identity strong,
+  .user-chip .link {
+    display: none;
+  }
+
+  .user-chip .sync {
+    font-size: 0;
+  }
+
+  .user-chip .sync::before {
+    margin: 0;
+  }
+
+  .view-head h1 {
+    font-size: 1.2rem;
+  }
+
+  .terminal-host,
+  .ex-main .terminal-host {
+    height: 52vh;
+    height: 52dvh;
+    min-height: 260px;
+  }
+
+  .pt-body {
+    padding: 6px;
+  }
+
+  .side-panel {
+    order: 2;
+  }
+}
+
+@media (max-width: 560px) {
+  .main {
+    padding: 12px 10px 24px;
+  }
+
+  .view-head {
+    align-items: flex-start;
+  }
+
+  .segmented {
+    width: 100%;
+  }
+
+  .segmented button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .ex-grid,
+  .console-grid {
+    gap: 12px;
+  }
+
+  .card {
+    padding: 12px;
+  }
+
+  .stat-value {
+    font-size: 1.1rem;
   }
 }

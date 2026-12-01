@@ -6,6 +6,7 @@ import type { Exercise, ExerciseType } from '../exercises/types';
 import { buildWorld, correctionLines, type World } from '../exercises/world';
 import type { Coach } from '../learn/coach';
 import type { Progress } from '../learn/progress';
+import { createKeybar } from './keybar';
 import { el } from './panel';
 import { CliTerminal } from './terminal';
 import { renderTopology } from './topology';
@@ -151,7 +152,13 @@ export class ExercisesView {
       'section',
       { class: 'pt-window' },
       el('div', { class: 'pt-titlebar' }, tabs),
-      el('div', { class: 'pt-body' }, el('div', { class: 'pt-caption', text: 'IOS Command Line Interface' }), host),
+      el(
+        'div',
+        { class: 'pt-body' },
+        el('div', { class: 'pt-caption', text: 'IOS Command Line Interface' }),
+        host,
+        createKeybar(() => (this.run ? this.run.terms.get(this.run.selected) : undefined)),
+      ),
     );
     const side = el('aside', { class: 'ex-side' });
     const main = el('div', { class: 'ex-main' }, ...(topology ? [topology] : []), windowEl);

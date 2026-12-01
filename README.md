@@ -24,3 +24,12 @@ npm run build    # site statique dans dist/
 - `src/ui/terminal.ts` : éditeur de ligne façon console IOS sur xterm.js
 - `content/exercises/*.json` : exercices tirés du PDF ; `npm test` rejoue chaque correction et vérifie les objectifs
 - `src/engine/network.ts` : liens, VLAN/trunk, routage statique, NAT overload et ping entre équipements
+
+## En ligne
+- Site : https://robocnop.github.io/ios-trainer/ (déployé par `.github/workflows/pages.yml` à chaque push sur `main`)
+- Connexion obligatoire avec Discord (flux implicite, permission `identify`) ; la progression est enregistrée côté serveur.
+- API : Cloudflare Worker `worker/worker.js` + base D1 (`worker/schema.sql`, `worker/wrangler.toml`). Les administrateurs sont listés dans `ADMIN_IDS`.
+- Configuration du site : `.env.production` (`VITE_DISCORD_CLIENT_ID`, `VITE_API_URL`), valeurs publiques.
+- Installable comme application (PWA) et utilisable hors ligne une fois visitée.
+
+Le PDF du cours n'est pas publié : placez-le localement dans `docs/` (ignoré par git).

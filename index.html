@@ -2,13 +2,39 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0c1822" />
+    <meta name="description" content="Simulateur de CLI Cisco IOS façon Packet Tracer pour réviser les commandes routeur et switch." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="IOS Trainer" />
     <title>IOS Trainer</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e7490'/%3E%3Cpath d='M8 11l6 5-6 5' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 22h8' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   </head>
   <body>
-    <div class="app">
+    <div id="login" class="login hidden">
+      <div class="login-card">
+        <svg class="login-logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="7" />
+          <path d="M8 11l6 5-6 5" />
+          <path d="M16 22h8" />
+        </svg>
+        <h1>IOS Trainer</h1>
+        <p class="muted">Simulateur de CLI Cisco façon Packet Tracer : console, exercices tirés du cours et suivi de ta progression.</p>
+        <a id="login-button" class="btn-discord" href="#">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.2 18a19.9 19.9 0 0 0 6 3l1.3-2a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12 0l.5.4a12.9 12.9 0 0 1-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.1-.9-9.5-3.5-13.6ZM8 15.3c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4Zm8 0c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4Z" /></svg>
+          Se connecter avec Discord
+        </a>
+        <p id="login-message" class="login-message" role="status"></p>
+        <p class="muted small">Seuls ton identifiant, ton pseudo et ton avatar Discord sont lus (permission « identify »). Ta progression est enregistrée sur ton compte.</p>
+      </div>
+    </div>
+
+    <div id="app" class="app hidden">
       <aside class="sidebar">
         <div class="brand">
           <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -25,15 +51,19 @@
         <nav class="nav" aria-label="Sections">
           <button type="button" data-view="console">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9l3 3-3 3M12 15h5" /></svg>
-            Console libre
+            <span>Console</span>
           </button>
           <button type="button" data-view="exercises">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" /></svg>
-            Exercices
+            <span>Exercices</span>
           </button>
           <button type="button" data-view="progress">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
-            Progression
+            <span>Progression</span>
+          </button>
+          <button type="button" data-view="admin" class="hidden" id="nav-admin">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" /><path d="M9 12l2 2 4-4" /></svg>
+            <span>Admin</span>
           </button>
         </nav>
 
@@ -44,7 +74,7 @@
           <label><input type="radio" name="level" value="examen" /><span><b>Examen</b><small>aucune aide</small></span></label>
         </fieldset>
 
-        <p class="sidebar-foot">Contenu tiré du cours « Routeurs &amp; switches Cisco » (7 pages).</p>
+        <div id="user-chip" class="user-chip"></div>
       </aside>
 
       <main class="main">
@@ -62,6 +92,7 @@
               <div class="pt-body">
                 <div class="pt-caption">IOS Command Line Interface</div>
                 <div id="terminal-host" class="terminal-host"></div>
+                <div id="console-keys"></div>
               </div>
             </section>
             <aside id="panel" class="side-panel" aria-live="polite"></aside>
@@ -90,6 +121,18 @@
           </header>
           <p id="io-status" class="muted small" role="status"></p>
           <div id="dashboard" class="dashboard"></div>
+        </section>
+
+        <section id="view-admin" class="view hidden">
+          <header class="view-head">
+            <div>
+              <h1>Administration</h1>
+              <p class="muted">Utilisateurs connectés avec Discord et leur progression.</p>
+            </div>
+            <button type="button" class="btn" id="admin-refresh">Actualiser</button>
+          </header>
+          <p id="admin-status" class="muted small" role="status"></p>
+          <div id="admin-body" class="dashboard"></div>
         </section>
       </main>
     </div>

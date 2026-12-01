@@ -1,0 +1,13 @@
+name = "ios-trainer-api"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[vars]
+ADMIN_IDS = "564871522750300160"
+ALLOWED_ORIGINS = "https://robocnop.github.io,http://localhost:5173,http://localhost:4173"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ios-trainer"
+database_id = "c439baf0-fb2d-4296-8276-108d88d2b0a4"

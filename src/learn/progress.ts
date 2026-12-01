@@ -157,6 +157,19 @@ export class Progress {
     return JSON.stringify(this.data, null, 2);
   }
 
+  /** Remplace toute la progression (données venues du serveur) ; lève une erreur si elles sont invalides. */
+  replace(data: unknown): void {
+    if (!isProgressData(data)) throw new Error('Progression invalide');
+    this.data = data;
+    this.save();
+  }
+
+  static fromData(data: unknown): Progress {
+    const p = new Progress(null);
+    if (isProgressData(data)) p.data = data;
+    return p;
+  }
+
   importJson(json: string): void {
     const parsed: unknown = JSON.parse(json);
     if (!isProgressData(parsed)) throw new Error('Fichier de progression invalide');

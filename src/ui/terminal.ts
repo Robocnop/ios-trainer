@@ -71,6 +71,12 @@ export class CliTerminal {
     this.term.focus();
   }
 
+  /** Envoie une touche comme si elle venait du clavier (barre de touches sur téléphone). */
+  press(data: string): void {
+    this.onData(data);
+    this.term.focus();
+  }
+
   private get visible(): string {
     return this.session.hiddenInput ? '' : this.buf;
   }
