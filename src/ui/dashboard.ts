@@ -1,0 +1,105 @@
+import { COMMANDS, THEMES } from '../engine/data';
+import { commandLabel } from '../learn/coach';
+import { MASTERED_BOX, type Progress, type Status } from '../learn/progress';
+import { el, STATUS_LABEL, statusChip } from './panel';
+
+const ORDER: Status[] = ['maitrise', 'en-cours', 'a-revoir', 'nouveau'];
+
+function bar(counts: Record<Status, number>, total: number): HTMLElement {
+  const b = el('div', { class: 'bar' });
+  for (const s of ORDER) {
+    if (!counts[s]) continue;
+    const seg = el('span', { class: `seg seg-${s}` });
+    seg.style.width = `${(counts[s] / total) * 100}%`;
+    seg.title = `${STATUS_LABEL[s]} : ${counts[s]}`;
+    b.append(seg);
+  }
+  return b;
+}
+
+function countBy(progress: Progress, ids: string[]): Record<Status, number> {
+  const c: Record<Status, number> = { maitrise: 0, 'en-cours': 0, 'a-revoir': 0, nouveau: 0 };
+  for (const id of ids) c[progress.status(id)]++;
+  return c;
+}
+
+function legend(counts: Record<Status, number>): HTMLElement {
+  const l = el('div', { class: 'legend' });
+  for (const s of ORDER) l.append(el('span', { class: `dot dot-${s}`, text: `${STATUS_LABEL[s]} : ${counts[s]}` }));
+  return l;
+}
+
+export function renderDashboard(root: HTMLElement, progress: Progress): void {
+  const open = new Set(
+    [...root.querySelectorAll<HTMLDetailsElement>('details[data-theme]')].filter((d) => d.open).map((d) => d.dataset.theme),
+  );
+  const all = COMMANDS.map((c) => c.id);
+  const totals = countBy(progress, all);
+  const summary = el(
+    'section',
+    { class: 'card' },
+    el('h2', { text: 'Vue d’ensemble' }),
+    bar(totals, all.length),
+    legend(totals),
+    el('p', {
+      class: 'muted',
+      text: `Une commande devient « maîtrisée » après ${MASTERED_BOX} réussites sans Tab ni ? (mode Entraînement ou Examen), espacées dans le temps. Elle repasse « à revoir » après une erreur ou quand sa date de révision arrive.`,
+    }),
+  );
+
+  const themes = THEMES.map((t) => {
+    const cmds = COMMANDS.filter((c) => c.theme === t.id);
+    const counts = countBy(progress, cmds.map((c) => c.id));
+    const rows = el('tbody');
+    for (const c of cmds) {
+      const p = progress.get(c.id);
+      rows.append(
+        el(
+          'tr',
+          {},
+          el('td', {}, el('code', { text: commandLabel(c) })),
+          el('td', { text: c.description }),
+          el('td', { text: c.horsCours ? 'hors cours' : c.source ?? '' }),
+          el('td', {}, statusChip(progress.status(c.id))),
+          el('td', { class: 'num', text: p ? `${p.ok} / ${p.helped} / ${p.errors}` : '—' }),
+        ),
+      );
+    }
+    const table = el(
+      'table',
+      {},
+      el(
+        'thead',
+        {},
+        el(
+          'tr',
+          {},
+          el('th', { text: 'Commande' }),
+          el('th', { text: 'Rôle' }),
+          el('th', { text: 'Source' }),
+          el('th', { text: 'État' }),
+          el('th', { class: 'num', text: 'Sans aide / avec aide / erreurs' }),
+        ),
+      ),
+      rows,
+    );
+    const details = el('details', { class: 'card theme' });
+    details.dataset.theme = t.id;
+    details.open = open.has(t.id);
+    const pages = `PDF p. ${t.pages.join(', ')}`;
+    details.append(
+      el(
+        'summary',
+        {},
+        el('span', { class: 'theme-title', text: t.titre }),
+        el('span', { class: 'muted', text: pages }),
+        bar(counts, cmds.length),
+        el('span', { class: 'muted', text: `${counts.maitrise}/${cmds.length} maîtrisées` }),
+      ),
+      el('div', { class: 'table-wrap' }, table),
+    );
+    return details;
+  });
+
+  root.replaceChildren(summary, ...themes);
+}

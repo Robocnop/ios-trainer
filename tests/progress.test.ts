@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import { Device } from '../src/engine/device';
+import { Session } from '../src/engine/session';
+import { Coach } from '../src/learn/coach';
+import { INTERVALS, MASTERED_BOX, Progress, STORAGE_KEY } from '../src/learn/progress';
+
+function memoryStore() {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m };
+}
+
+function clock(start = 1_000_000) {
+  let t = start;
+  return { now: () => t, advance: (ms: number) => (t += ms) };
+}
+
+function masterBy(p: Progress, c: ReturnType<typeof clock>, id: string) {
+  for (let i = 0; i < MASTERED_BOX; i++) {
+    if (i > 0) c.advance(INTERVALS[i]);
+    p.recordSuccess(id, false);
+  }
+}
+
+describe('maîtrise par commande (Leitner)', () => {
+  it('une réussite avec aide ne fait pas progresser', () => {
+    const p = new Progress(null);
+    p.recordSuccess('ip-address', true);
+    expect(p.get('ip-address')!.box).toBe(0);
+    expect(p.status('ip-address')).toBe('en-cours');
+  });
+
+  it('des réussites sans aide trop rapprochées ne comptent qu’une fois', () => {
+    const c = clock();
+    const p = new Progress(null, c.now);
+    p.recordSuccess('ip-address', false);
+    p.recordSuccess('ip-address', false);
+    expect(p.get('ip-address')!.box).toBe(1);
+  });
+
+  it('maîtrisée après des réussites espacées, puis aide masquée', () => {
+    const c = clock();
+    const p = new Progress(null, c.now);
+    masterBy(p, c, 'ip-address');
+    expect(p.helpHidden('ip-address')).toBe(true);
+    expect(p.status('ip-address')).toBe('maitrise');
+  });
+
+  it('repasse à revoir quand la date de révision arrive, ou après une erreur', () => {
+    const c = clock();
+    const p = new Progress(null, c.now);
+    masterBy(p, c, 'ip-route');
+    c.advance(INTERVALS[MASTERED_BOX] + 1);
+    expect(p.status('ip-route')).toBe('a-revoir');
+    p.recordSuccess('ip-route', false);
+    expect(p.status('ip-route')).toBe('maitrise');
+    p.recordError('ip-route');
+    expect(p.status('ip-route')).toBe('a-revoir');
+    expect(p.helpHidden('ip-route')).toBe(false);
+  });
+
+  it('sauvegarde, export et import JSON', () => {
+    const store = memoryStore();
+    const p = new Progress(store);
+    p.level = 'examen';
+    p.recordSuccess('enable', false);
+    expect(JSON.parse(store.m.get(STORAGE_KEY)!).level).toBe('examen');
+    const reloaded = new Progress(store);
+    expect(reloaded.get('enable')!.ok).toBe(1);
+    const other = new Progress(null);
+    other.importJson(p.exportJson());
+    expect(other.level).toBe('examen');
+    expect(() => other.importJson('{"version":2}')).toThrow();
+  });
+
+  it('un stockage corrompu repart de zéro sans planter', () => {
+    const store = memoryStore();
+    store.setItem(STORAGE_KEY, '{pas du json');
+    expect(new Progress(store).level).toBe('guide');
+  });
+});
+
+describe('coach et niveaux d’aide', () => {
+  function setup(level: 'guide' | 'entrainement' | 'examen') {
+    const c = clock();
+    const progress = new Progress(null, c.now);
+    progress.level = level;
+    const coach = new Coach(progress);
+    const s = new Session(Device.router());
+    s.submit('');
+    s.submit('en');
+    s.submit('conf t');
+    s.submit('int g0/0');
+    return { c, progress, coach, s };
+  }
+
+  it('Guidé : suggestion grise qui complète la commande', () => {
+    const { coach, s } = setup('guide');
+    expect(coach.ghost(s, 'ip add')).toBe('ress <adresse> <masque>');
+    expect(coach.ghost(s, 'no sh')).toBe('utdown');
+  });
+
+  it('Entraînement et Examen : pas de suggestion grise', () => {
+    expect(setup('entrainement').coach.ghost(setup('entrainement').s, 'ip add')).toBe('');
+    const { coach, s } = setup('examen');
+    expect(coach.ghost(s, 'ip add')).toBe('');
+    expect(coach.allowsHelp(s, 'ip add')).toBe(false);
+  });
+
+  it('l’aide disparaît pour une commande maîtrisée', () => {
+    const { c, progress, coach, s } = setup('entrainement');
+    expect(coach.allowsHelp(s, 'shut')).toBe(true);
+    masterBy(progress, c, 'shutdown');
+    expect(coach.allowsHelp(s, 'shut')).toBe(false);
+    expect(coach.allowsHelp(s, 'ip add')).toBe(true);
+  });
+
+  it('enregistre réussites et erreurs à partir de la session', () => {
+    const { progress, coach, s } = setup('entrainement');
+    s.submit('ip address 10.0.0.1 255.0.0.0');
+    coach.record(s.lastOutcome, false);
+    expect(progress.get('ip-address')!.box).toBe(1);
+    s.submit('ip address 10.0.0.1');
+    coach.record(s.lastOutcome, false);
+    expect(progress.get('ip-address')!.errors).toBe(1);
+  });
+
+  it('Guidé : une réussite compte comme « avec aide »', () => {
+    const { progress, coach, s } = setup('guide');
+    s.submit('no shutdown');
+    coach.record(s.lastOutcome, false);
+    expect(progress.get('shutdown')).toMatchObject({ helped: 1, ok: 0, box: 0 });
+  });
+});

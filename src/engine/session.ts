@@ -1,7 +1,7 @@
 import type { Device, Iface, LineCfg } from './device';
 import { getTree, type Tree } from './grammar';
 import { HANDLERS } from './handlers';
-import { complete, formatHelpList, help, parse, tokenize } from './parser';
+import { complete, errorCandidates, formatHelpList, help, parse, suggest, tokenize, type Suggestion } from './parser';
 import { configBody } from './show';
 import type { CommandDef, ModeId } from './types';
 import { isConfigMode, isExecMode } from './types';
@@ -34,6 +34,8 @@ export interface CommandEvent {
   mode: ModeId;
 }
 
+export type Outcome = { kind: 'ok'; cmd: CommandDef } | { kind: 'error'; candidates: CommandDef[] };
+
 const SUB_MODES: ModeId[] = ['if', 'subif', 'line', 'vlan'];
 const INVALID = "% Invalid input detected at '^' marker.";
 
@@ -45,6 +47,7 @@ export class Session {
   booted = false;
   pending: Pending | null = null;
   readonly events: CommandEvent[] = [];
+  lastOutcome: Outcome | null = null;
   private asyncMsgs: string[] = [];
   private readonly bootAt = Date.now();
 
@@ -83,6 +86,7 @@ export class Session {
   }
 
   submit(line: string): string[] {
+    this.lastOutcome = null;
     if (!this.booted) return this.wake();
     if (this.pending) {
       const p = this.pending;
@@ -261,6 +265,11 @@ export class Session {
     const { r, fallback } = this.parseWithFallback(mode, line);
     const toks = tokenize(line);
     const caret = (pos: number) => ' '.repeat(promptLen + offset + pos) + '^';
+    if (r.kind === 'invalid' || r.kind === 'incomplete' || r.kind === 'ambiguous') {
+      const candidates = errorCandidates(this.tree(mode), line, this.device.kind);
+      // Au-delà de quelques candidats, l'erreur ne vise pas une commande identifiable.
+      this.lastOutcome = { kind: 'error', candidates: candidates.length <= 3 ? candidates : [] };
+    }
     switch (r.kind) {
       case 'empty':
         return;
@@ -292,6 +301,7 @@ export class Session {
       return;
     }
     this.events.push({ cmd: r.cmd, negated: r.negated, args: r.args, line, mode });
+    this.lastOutcome = { kind: 'ok', cmd: r.cmd };
     const ctx: HandlerCtx = {
       s: this,
       d: this.device,
@@ -347,6 +357,15 @@ export class Session {
       case 'unsimulated':
         return [`% [IOS Trainer] "${r.path}" existe dans IOS mais n'est pas simulé ici (hors cours).`];
     }
+  }
+
+  suggestions(line: string): Suggestion[] {
+    if (!this.booted || this.pending) return [];
+    const split = this.splitDo(line);
+    if (split) return suggest(this.tree('priv'), split.rest, this.device.kind);
+    const own = suggest(this.tree(), line, this.device.kind);
+    if (own.length || !SUB_MODES.includes(this.mode)) return own;
+    return suggest(this.tree('global'), line, this.device.kind);
   }
 
   complete(line: string): string | null {

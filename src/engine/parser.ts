@@ -208,6 +208,73 @@ export function complete(tree: Tree, line: string, device: DeviceKind): string |
   return null;
 }
 
+export interface Suggestion {
+  cmd: CommandDef;
+  negated: boolean;
+  ghost: string;
+}
+
+const render = (n: GNode): string => (n.kind === 'kw' ? n.word : `<${n.arg.nom}>`);
+
+function collect(start: GNode, head: string, out: Map<string, Suggestion>, depth = 0): void {
+  if (start.kind === 'kw' && start.phantom) return;
+  if (start.terminal) {
+    const key = `${start.terminal.cmd.id}|${start.terminal.negated}`;
+    const prev = out.get(key);
+    if (!prev || prev.ghost.length > head.length) {
+      out.set(key, { cmd: start.terminal.cmd, negated: start.terminal.negated, ghost: head });
+    }
+  }
+  if (depth >= 8) return;
+  for (const c of start.children) collect(c, `${head} ${render(c)}`, out, depth + 1);
+}
+
+export function suggest(tree: Tree, line: string, device: DeviceKind): Suggestion[] {
+  const toks = tokenize(line);
+  const trailing = line.length === 0 || /\s$/.test(line);
+  const out = new Map<string, Suggestion>();
+  const fromList = (list: GNode[], lead: string) => {
+    for (const n of list) collect(n, lead + render(n), out);
+  };
+  if (trailing) {
+    const w = walk(tree, toks, device, line);
+    if (w.kind !== 'walked' || w.phantom) return [];
+    if (w.node?.terminal) collect({ ...w.node, children: [] }, '', out);
+    fromList(w.list, '');
+  } else {
+    const head = walk(tree, toks.slice(0, -1), device, line);
+    if (head.kind !== 'walked' || head.phantom) return [];
+    const last = toks[toks.length - 1].text.toLowerCase();
+    const kws = kwChildren(head.list).filter((k) => !k.phantom && k.word.toLowerCase().startsWith(last));
+    if (kws.length) {
+      for (const k of kws) collect(k, k.word.slice(last.length), out);
+    } else {
+      const full = walk(tree, toks, device, line);
+      if (full.kind !== 'walked' || full.phantom) return [];
+      if (full.node?.terminal) collect({ ...full.node, children: [] }, '', out);
+      fromList(full.list, ' ');
+    }
+  }
+  return [...out.values()];
+}
+
+export function errorCandidates(tree: Tree, line: string, device: DeviceKind): CommandDef[] {
+  const toks = tokenize(line);
+  let list = tree.children;
+  let node: GNode | null = null;
+  for (let i = 0; i < toks.length; ) {
+    const s = step(list, toks, i, device, line);
+    if (s.kind !== 'node') break;
+    node = s.node;
+    i += s.consumed;
+    list = node.children;
+  }
+  if (!node) return [];
+  const found = new Map<string, Suggestion>();
+  collect(node, '', found);
+  return [...new Map([...found.values()].map((s) => [s.cmd.id, s.cmd])).values()];
+}
+
 export function formatHelpList(entries: [string, string][], cr: boolean): string[] {
   const width = Math.max(0, ...entries.map(([l]) => l.length));
   const out = entries.map(([l, h]) => `  ${l.padEnd(width)}  ${h}`.trimEnd());

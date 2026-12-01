@@ -1,0 +1,146 @@
+export type Level = 'guide' | 'entrainement' | 'examen';
+export type Status = 'nouveau' | 'en-cours' | 'a-revoir' | 'maitrise';
+
+export interface CmdProgress {
+  box: number;
+  next: number;
+  ok: number;
+  helped: number;
+  errors: number;
+  last: number;
+  lastError: number;
+}
+
+export interface ProgressData {
+  version: 1;
+  level: Level;
+  commands: Record<string, CmdProgress>;
+}
+
+const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
+// Délai avant la prochaine promotion, par boîte de Leitner atteinte.
+export const INTERVALS = [0, 0.5 * MIN, 5 * MIN, DAY, 3 * DAY, 7 * DAY, 21 * DAY];
+export const MASTERED_BOX = 3;
+const MAX_BOX = INTERVALS.length - 1;
+
+export const STORAGE_KEY = 'ios-trainer:progress:v1';
+const LEVELS: Level[] = ['guide', 'entrainement', 'examen'];
+
+const empty = (): ProgressData => ({ version: 1, level: 'guide', commands: {} });
+
+function isProgressData(x: unknown): x is ProgressData {
+  if (!x || typeof x !== 'object') return false;
+  const d = x as ProgressData;
+  if (d.version !== 1 || !LEVELS.includes(d.level) || !d.commands || typeof d.commands !== 'object') return false;
+  return Object.values(d.commands).every(
+    (p) => p && ['box', 'next', 'ok', 'helped', 'errors', 'last', 'lastError'].every((k) => typeof (p as never)[k] === 'number'),
+  );
+}
+
+export class Progress {
+  data: ProgressData;
+  private listeners: (() => void)[] = [];
+
+  constructor(
+    private readonly store: Pick<Storage, 'getItem' | 'setItem'> | null,
+    private readonly now: () => number = Date.now,
+  ) {
+    this.data = this.load();
+  }
+
+  private load(): ProgressData {
+    try {
+      const raw = this.store?.getItem(STORAGE_KEY);
+      const parsed: unknown = raw ? JSON.parse(raw) : null;
+      return isProgressData(parsed) ? parsed : empty();
+    } catch {
+      return empty();
+    }
+  }
+
+  private save(): void {
+    try {
+      this.store?.setItem(STORAGE_KEY, JSON.stringify(this.data));
+    } catch {
+      /* stockage indisponible (navigation privée) : la progression reste en mémoire */
+    }
+    for (const l of this.listeners) l();
+  }
+
+  onChange(listener: () => void): void {
+    this.listeners.push(listener);
+  }
+
+  get level(): Level {
+    return this.data.level;
+  }
+
+  set level(level: Level) {
+    this.data.level = level;
+    this.save();
+  }
+
+  private entry(id: string): CmdProgress {
+    return (this.data.commands[id] ??= { box: 0, next: 0, ok: 0, helped: 0, errors: 0, last: 0, lastError: 0 });
+  }
+
+  get(id: string): CmdProgress | undefined {
+    return this.data.commands[id];
+  }
+
+  helpHidden(id: string): boolean {
+    return (this.data.commands[id]?.box ?? 0) >= MASTERED_BOX;
+  }
+
+  status(id: string): Status {
+    const p = this.data.commands[id];
+    if (!p) return 'nouveau';
+    if (p.lastError > 0 && p.lastError >= p.last) return 'a-revoir';
+    if (p.box >= MASTERED_BOX) return this.now() >= p.next ? 'a-revoir' : 'maitrise';
+    return 'en-cours';
+  }
+
+  recordSuccess(id: string, helped: boolean): void {
+    const p = this.entry(id);
+    const t = this.now();
+    // Une réussite dans la même milliseconde qu'une erreur doit quand même passer après elle.
+    p.last = Math.max(t, p.lastError + 1);
+    if (helped) {
+      p.helped++;
+    } else {
+      p.ok++;
+      if (t >= p.next) {
+        p.box = Math.min(MAX_BOX, p.box + 1);
+        p.next = t + INTERVALS[p.box];
+      }
+    }
+    this.save();
+  }
+
+  recordError(id: string): void {
+    const p = this.entry(id);
+    const t = this.now();
+    p.errors++;
+    p.lastError = t;
+    p.box = Math.max(0, Math.min(p.box - 1, MASTERED_BOX - 1));
+    p.next = t;
+    this.save();
+  }
+
+  exportJson(): string {
+    return JSON.stringify(this.data, null, 2);
+  }
+
+  importJson(json: string): void {
+    const parsed: unknown = JSON.parse(json);
+    if (!isProgressData(parsed)) throw new Error('Fichier de progression invalide');
+    this.data = parsed;
+    this.save();
+  }
+
+  reset(): void {
+    this.data = { ...empty(), level: this.data.level };
+    this.save();
+  }
+}

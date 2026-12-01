@@ -1,6 +1,7 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import type { Session } from '../engine/session';
+import type { Coach } from '../learn/coach';
 
 // Taille d'historique par défaut d'IOS (terminal history size 10), une pile pour EXEC et une pour la config.
 const HISTORY_SIZE = 10;
@@ -18,10 +19,14 @@ export class CliTerminal {
   private draft = '';
   private moreHandler: ((key: string) => void) | null = null;
   private busy = false;
+  private usedHelp = false;
+  private ghostText = '';
 
   constructor(
     container: HTMLElement,
     private readonly session: Session,
+    private readonly coach: Coach | null = null,
+    private readonly onInput: (line: string) => void = () => undefined,
   ) {
     this.term = new Terminal({
       cursorBlink: true,
@@ -63,12 +68,21 @@ export class CliTerminal {
     this.at = target;
   }
 
+  /** Redessine la ligne en cours, par exemple après un changement de niveau d'aide. */
+  refresh(): void {
+    if (!this.busy && !this.moreHandler) this.redraw();
+  }
+
   private redraw(): void {
     const start = this.promptText.length;
     this.moveTo(start);
     const text = this.visible;
-    this.term.write(text + '\x1b[J');
-    this.at = start + text.length;
+    const atEnd = this.cur === this.buf.length;
+    this.ghostText =
+      this.coach && !this.session.hiddenInput && atEnd ? this.coach.ghost(this.session, this.buf) : '';
+    this.term.write(text + (this.ghostText ? `\x1b[90m${this.ghostText}\x1b[0m` : '') + '\x1b[J');
+    this.at = start + text.length + this.ghostText.length;
+    this.onInput(this.session.hiddenInput ? '' : this.buf);
     // xterm laisse le curseur en attente de retour à la ligne en fin de colonne : on le force.
     if (this.at > 0 && this.at % this.term.cols === 0) this.term.write(' \b');
     this.moveTo(start + (this.session.hiddenInput ? 0 : this.cur));
@@ -153,11 +167,11 @@ export class CliTerminal {
         this.redraw();
         return;
       case '\t':
-        if (!hidden) this.tab();
+        if (!hidden && this.helpAllowed()) this.tab();
         return;
       case '?':
         if (hidden) break;
-        this.help();
+        if (this.helpAllowed()) this.help();
         return;
       case '\x1b[A':
       case '\x10':
@@ -174,6 +188,10 @@ export class CliTerminal {
         return;
       case '\x1b[C':
       case '\x06':
+        if (this.cur === this.buf.length && this.ghostText) {
+          this.acceptGhost();
+          return;
+        }
         this.cur = Math.min(this.buf.length, this.cur + 1);
         this.redraw();
         return;
@@ -214,6 +232,10 @@ export class CliTerminal {
 
   private endOfLine(): void {
     this.moveTo(this.promptText.length + this.visible.length);
+    if (this.ghostText) {
+      this.term.write('\x1b[J');
+      this.ghostText = '';
+    }
   }
 
   private enter(): void {
@@ -227,12 +249,29 @@ export class CliTerminal {
       if (list.length > HISTORY_SIZE) list.shift();
     }
     this.busy = true;
-    this.output(s.submit(line), () => this.showPrompt());
+    const lines = s.submit(line);
+    this.coach?.record(s.lastOutcome, this.usedHelp);
+    this.usedHelp = false;
+    this.output(lines, () => this.showPrompt());
+  }
+
+  private helpAllowed(): boolean {
+    return !this.coach || !this.session.booted || this.coach.allowsHelp(this.session, this.buf);
+  }
+
+  private acceptGhost(): void {
+    const literal = this.ghostText.split('<')[0];
+    if (!literal) return;
+    this.buf += literal;
+    this.cur = this.buf.length;
+    this.usedHelp = true;
+    this.redraw();
   }
 
   private tab(): void {
     const c = this.session.complete(this.buf);
     if (c === null) return;
+    this.usedHelp = true;
     this.buf = c;
     this.cur = c.length;
     this.redraw();
@@ -242,6 +281,7 @@ export class CliTerminal {
     this.endOfLine();
     this.term.write('?\r\n');
     this.busy = true;
+    this.usedHelp = true;
     this.output(this.session.help(this.buf), () => {
       this.cur = this.buf.length;
       this.showPrompt(true);

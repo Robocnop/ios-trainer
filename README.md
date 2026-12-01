@@ -6,7 +6,7 @@ Le contenu pédagogique vient de `docs/cours.pdf`.
 ## Avancement
 - [x] Étape 1 : inventaire des commandes du PDF (`content/commands.json`)
 - [x] Étape 2 : moteur CLI (modes, abréviations, Tab, ?, erreurs IOS, état des appareils, show)
-- [ ] Étape 3 : niveaux d'aide et progression
+- [x] Étape 3 : niveaux d'aide (Guidé / Entraînement / Examen), maîtrise par commande, tableau de bord
 - [ ] Étape 4 : exercices
 
 ## Lancer

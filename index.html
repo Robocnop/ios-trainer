@@ -7,31 +7,46 @@
   </head>
   <body>
     <header class="app-header">
-      <h1>IOS Trainer</h1>
-      <p>Simulateur de CLI Cisco IOS pour réviser les commandes du cours</p>
+      <div>
+        <h1>IOS Trainer</h1>
+        <p>Simulateur de CLI Cisco IOS pour réviser les commandes du cours</p>
+      </div>
+      <nav class="views" role="tablist" aria-label="Vues">
+        <button type="button" role="tab" data-view="console">Console</button>
+        <button type="button" role="tab" data-view="progress">Progression</button>
+      </nav>
     </header>
-    <main class="layout">
+
+    <main id="view-console" class="layout">
       <nav id="device-tabs" class="device-tabs" role="tablist" aria-label="Équipements"></nav>
-      <section class="pt-window" aria-labelledby="window-title">
-        <div class="pt-titlebar" id="window-title">Router0</div>
-        <div class="pt-body">
-          <div class="pt-caption">IOS Command Line Interface</div>
-          <div id="terminal-host" class="terminal-host"></div>
+      <div class="center">
+        <div class="levels" role="group" aria-label="Niveau d'aide">
+          <button type="button" data-level="guide">Guidé</button>
+          <button type="button" data-level="entrainement">Entraînement</button>
+          <button type="button" data-level="examen">Examen</button>
         </div>
-      </section>
-      <aside class="hints">
-        <h2>Raccourcis</h2>
-        <dl>
-          <dt>Entrée</dt><dd>démarrer la console / valider</dd>
-          <dt>Tab</dt><dd>compléter un mot (si un seul choix possible)</dd>
-          <dt>?</dt><dd>aide contextuelle (<code>?</code>, <code>sh?</code>, <code>show ?</code>)</dd>
-          <dt>↑ ↓</dt><dd>historique (séparé EXEC / configuration)</dd>
-          <dt>Ctrl+A / Ctrl+E</dt><dd>début / fin de ligne</dd>
-          <dt>Ctrl+Z</dt><dd>retour en mode privilégié</dd>
-          <dt>--More--</dt><dd>Espace : page suivante · Entrée : ligne suivante</dd>
-        </dl>
-      </aside>
+        <section class="pt-window" aria-labelledby="window-title">
+          <div class="pt-titlebar" id="window-title">Router0</div>
+          <div class="pt-body">
+            <div class="pt-caption">IOS Command Line Interface</div>
+            <div id="terminal-host" class="terminal-host"></div>
+          </div>
+        </section>
+      </div>
+      <aside id="panel" class="side-panel" aria-live="polite"></aside>
     </main>
+
+    <main id="view-progress" class="progress-view hidden">
+      <div class="io-bar">
+        <button type="button" id="export">Exporter (JSON)</button>
+        <button type="button" id="import">Importer…</button>
+        <input type="file" id="import-file" accept="application/json,.json" hidden />
+        <button type="button" id="reset" class="danger">Remettre à zéro</button>
+        <span id="io-status" class="muted" role="status"></span>
+      </div>
+      <div id="dashboard"></div>
+    </main>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
