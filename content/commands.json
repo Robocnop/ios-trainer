@@ -2,13 +2,41 @@
   "version": 1,
   "source": "docs/cours.pdf (A. Chapaux, CHAPALIT 2026, document provisoire, 7 pages)",
   "modes": {
-    "user": { "prompt": "{host}>", "nom": "User EXEC", "parent": null },
-    "priv": { "prompt": "{host}#", "nom": "Privileged EXEC", "parent": "user" },
-    "global": { "prompt": "{host}(config)#", "nom": "Global configuration", "parent": "priv" },
-    "if": { "prompt": "{host}(config-if)#", "nom": "Interface configuration", "parent": "global" },
-    "subif": { "prompt": "{host}(config-subif)#", "nom": "Subinterface configuration", "parent": "global" },
-    "line": { "prompt": "{host}(config-line)#", "nom": "Line configuration", "parent": "global" },
-    "vlan": { "prompt": "{host}(config-vlan)#", "nom": "VLAN configuration", "parent": "global" }
+    "user": {
+      "prompt": "{host}>",
+      "nom": "User EXEC",
+      "parent": null
+    },
+    "priv": {
+      "prompt": "{host}#",
+      "nom": "Privileged EXEC",
+      "parent": "user"
+    },
+    "global": {
+      "prompt": "{host}(config)#",
+      "nom": "Global configuration",
+      "parent": "priv"
+    },
+    "if": {
+      "prompt": "{host}(config-if)#",
+      "nom": "Interface configuration",
+      "parent": "global"
+    },
+    "subif": {
+      "prompt": "{host}(config-subif)#",
+      "nom": "Subinterface configuration",
+      "parent": "global"
+    },
+    "line": {
+      "prompt": "{host}(config-line)#",
+      "nom": "Line configuration",
+      "parent": "global"
+    },
+    "vlan": {
+      "prompt": "{host}(config-vlan)#",
+      "nom": "VLAN configuration",
+      "parent": "global"
+    }
   },
   "argTypes": {
     "ipv4": "Adresse IPv4 en notation décimale pointée (A.B.C.D)",
@@ -22,28 +50,115 @@
     "enum": "Un mot-clé parmi une liste fixe",
     "word": "Chaîne sans espace",
     "line": "Texte libre jusqu'à la fin de la ligne",
-    "number": "Entier"
+    "number": "Entier",
+    "host": "Adresse IP ou nom d'hôte"
   },
   "themes": [
-    { "id": "modes", "titre": "Environnement et modes de configuration", "pages": [1, 4, 7] },
-    { "id": "ssh", "titre": "Accès distant SSH", "pages": [1, 2] },
-    { "id": "interfaces-routeur", "titre": "Interfaces et adressage IP (routeur)", "pages": [2, 4] },
-    { "id": "routage-statique", "titre": "Routes statiques et route par défaut", "pages": [2, 3, 4] },
-    { "id": "nat", "titre": "NAT Overload (PAT) et access-list associée", "pages": [3, 4] },
-    { "id": "sous-interfaces", "titre": "Trunk routeur : sous-interfaces et encapsulation dot1Q", "pages": [3, 4] },
-    { "id": "interfaces-switch", "titre": "Interfaces du switch : activation, vitesse, duplex, PoE", "pages": [5, 7] },
-    { "id": "vlan", "titre": "VLANs : création, assignation, interface VLAN de gestion", "pages": [5, 6, 7] },
-    { "id": "trunk-switch", "titre": "Trunk sur le switch", "pages": [6, 7] },
-    { "id": "verification", "titre": "Commandes de vérification (show, ping)", "pages": [4, 7] },
-    { "id": "sauvegarde", "titre": "Sauvegarde de la configuration", "pages": [2, 4, 7] }
+    {
+      "id": "modes",
+      "titre": "Environnement et modes de configuration",
+      "pages": [
+        1,
+        4,
+        7
+      ]
+    },
+    {
+      "id": "ssh",
+      "titre": "Accès distant SSH",
+      "pages": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "interfaces-routeur",
+      "titre": "Interfaces et adressage IP (routeur)",
+      "pages": [
+        2,
+        4
+      ]
+    },
+    {
+      "id": "routage-statique",
+      "titre": "Routes statiques et route par défaut",
+      "pages": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "nat",
+      "titre": "NAT Overload (PAT) et access-list associée",
+      "pages": [
+        3,
+        4
+      ]
+    },
+    {
+      "id": "sous-interfaces",
+      "titre": "Trunk routeur : sous-interfaces et encapsulation dot1Q",
+      "pages": [
+        3,
+        4
+      ]
+    },
+    {
+      "id": "interfaces-switch",
+      "titre": "Interfaces du switch : activation, vitesse, duplex, PoE",
+      "pages": [
+        5,
+        7
+      ]
+    },
+    {
+      "id": "vlan",
+      "titre": "VLANs : création, assignation, interface VLAN de gestion",
+      "pages": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "id": "trunk-switch",
+      "titre": "Trunk sur le switch",
+      "pages": [
+        6,
+        7
+      ]
+    },
+    {
+      "id": "verification",
+      "titre": "Commandes de vérification (show, ping)",
+      "pages": [
+        4,
+        7
+      ]
+    },
+    {
+      "id": "sauvegarde",
+      "titre": "Sauvegarde de la configuration",
+      "pages": [
+        2,
+        4,
+        7
+      ]
+    }
   ],
   "commands": [
     {
       "id": "enable",
       "syntaxe": "enable",
-      "modes": ["user"],
+      "modes": [
+        "user"
+      ],
       "versMode": "priv",
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Passer du mode utilisateur au mode privilégié.",
@@ -54,9 +169,14 @@
     {
       "id": "disable",
       "syntaxe": "disable",
-      "modes": ["priv"],
+      "modes": [
+        "priv"
+      ],
       "versMode": "user",
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Revenir du mode privilégié au mode utilisateur.",
@@ -67,9 +187,14 @@
     {
       "id": "configure-terminal",
       "syntaxe": "configure terminal",
-      "modes": ["priv"],
+      "modes": [
+        "priv"
+      ],
       "versMode": "global",
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Passer en mode de configuration globale.",
@@ -80,10 +205,22 @@
     {
       "id": "interface",
       "syntaxe": "interface <interface>",
-      "modes": ["global", "if", "subif", "line", "vlan"],
+      "modes": [
+        "global"
+      ],
       "versMode": "if",
-      "appareils": ["router", "switch"],
-      "arguments": [{ "nom": "interface", "type": "interface", "description": "Type et numéro, ex. GigabitEthernet 0/0" }],
+      "appareils": [
+        "router",
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "interface",
+          "type": "interface",
+          "description": "Type et numéro, ex. GigabitEthernet 0/0",
+          "aide": ""
+        }
+      ],
       "no": null,
       "description": "Entrer en mode de configuration d'une interface physique.",
       "theme": "interfaces-routeur",
@@ -93,10 +230,21 @@
     {
       "id": "interface-sub",
       "syntaxe": "interface <subinterface>",
-      "modes": ["global", "if", "subif"],
+      "modes": [
+        "global"
+      ],
       "versMode": "subif",
-      "appareils": ["router"],
-      "arguments": [{ "nom": "sous-interface", "type": "subinterface", "description": "Interface.numéro, ex. GigabitEthernet 0/0.10" }],
+      "appareils": [
+        "router"
+      ],
+      "arguments": [
+        {
+          "nom": "sous-interface",
+          "type": "subinterface",
+          "description": "Interface.numéro, ex. GigabitEthernet 0/0.10",
+          "aide": ""
+        }
+      ],
       "no": "no interface <subinterface>",
       "description": "Créer / configurer une sous-interface (un VLAN par sous-interface).",
       "theme": "sous-interfaces",
@@ -106,10 +254,23 @@
     {
       "id": "interface-vlan",
       "syntaxe": "interface vlan <vlanId>",
-      "modes": ["global", "if", "vlan"],
+      "modes": [
+        "global"
+      ],
       "versMode": "if",
-      "appareils": ["switch"],
-      "arguments": [{ "nom": "vlan", "type": "vlanId", "description": "VLAN de gestion, ex. 1" }],
+      "appareils": [
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "vlan",
+          "type": "vlanId",
+          "description": "VLAN de gestion, ex. 1",
+          "min": 1,
+          "max": 4094,
+          "aide": "Vlan interface number"
+        }
+      ],
       "no": "no interface vlan <vlanId>",
       "description": "Interface virtuelle (SVI) pour donner une IP de gestion au switch.",
       "theme": "vlan",
@@ -118,13 +279,32 @@
     },
     {
       "id": "line-vty",
-      "syntaxe": "line vty <first> <last>",
-      "modes": ["global", "if", "line"],
+      "syntaxe": "line vty <number> [<number>]",
+      "modes": [
+        "global"
+      ],
       "versMode": "line",
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [
-        { "nom": "first", "type": "number", "description": "Première ligne (0-15)" },
-        { "nom": "last", "type": "number", "description": "Dernière ligne (0-15)" }
+        {
+          "nom": "first",
+          "type": "number",
+          "description": "Première ligne (0-15)",
+          "min": 0,
+          "max": 15,
+          "aide": "First Line number"
+        },
+        {
+          "nom": "last",
+          "type": "number",
+          "description": "Dernière ligne (0-15)",
+          "min": 0,
+          "max": 15,
+          "aide": "Last Line number"
+        }
       ],
       "no": null,
       "description": "Configurer les lignes virtuelles (accès Telnet/SSH).",
@@ -134,11 +314,25 @@
     },
     {
       "id": "line-console",
-      "syntaxe": "line console 0",
-      "modes": ["global", "if", "line"],
+      "syntaxe": "line console <number>",
+      "modes": [
+        "global"
+      ],
       "versMode": "line",
-      "appareils": ["router", "switch"],
-      "arguments": [],
+      "appareils": [
+        "router",
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "ligne",
+          "type": "number",
+          "min": 0,
+          "max": 0,
+          "aide": "First Line number",
+          "description": "Numéro de la ligne console (0)"
+        }
+      ],
       "no": null,
       "description": "Configurer la ligne console.",
       "theme": "ssh",
@@ -148,10 +342,23 @@
     {
       "id": "vlan",
       "syntaxe": "vlan <vlanId>",
-      "modes": ["global", "vlan"],
+      "modes": [
+        "global"
+      ],
       "versMode": "vlan",
-      "appareils": ["switch"],
-      "arguments": [{ "nom": "vlan", "type": "vlanId", "description": "Numéro du VLAN à créer, ex. 10" }],
+      "appareils": [
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "vlan",
+          "type": "vlanId",
+          "description": "Numéro du VLAN à créer, ex. 10",
+          "min": 1,
+          "max": 4094,
+          "aide": "ISL VLAN IDs 1-1005"
+        }
+      ],
       "no": "no vlan <vlanId>",
       "description": "Créer un VLAN et entrer dans sa configuration.",
       "theme": "vlan",
@@ -161,9 +368,20 @@
     {
       "id": "exit",
       "syntaxe": "exit",
-      "modes": ["user", "priv", "global", "if", "subif", "line", "vlan"],
+      "modes": [
+        "user",
+        "priv",
+        "global",
+        "if",
+        "subif",
+        "line",
+        "vlan"
+      ],
       "versMode": "parent",
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Remonter d'un niveau de mode.",
@@ -174,9 +392,18 @@
     {
       "id": "end",
       "syntaxe": "end",
-      "modes": ["global", "if", "subif", "line", "vlan"],
+      "modes": [
+        "global",
+        "if",
+        "subif",
+        "line",
+        "vlan"
+      ],
       "versMode": "priv",
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Revenir directement en mode privilégié (équivaut à Ctrl+Z).",
@@ -187,10 +414,26 @@
     {
       "id": "do",
       "syntaxe": "do <line>",
-      "modes": ["global", "if", "subif", "line", "vlan"],
+      "modes": [
+        "global",
+        "if",
+        "subif",
+        "line",
+        "vlan"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
-      "arguments": [{ "nom": "commande", "type": "line", "description": "Commande du mode privilégié" }],
+      "appareils": [
+        "router",
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "commande",
+          "type": "line",
+          "description": "Commande du mode privilégié",
+          "aide": "Exec Command"
+        }
+      ],
       "no": null,
       "description": "Exécuter une commande du mode privilégié depuis un mode de configuration.",
       "theme": "modes",
@@ -200,10 +443,22 @@
     {
       "id": "hostname",
       "syntaxe": "hostname <word>",
-      "modes": ["global"],
+      "modes": [
+        "global"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
-      "arguments": [{ "nom": "nom", "type": "word", "description": "Nouveau nom de l'équipement" }],
+      "appareils": [
+        "router",
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "nom",
+          "type": "word",
+          "description": "Nouveau nom de l'équipement",
+          "aide": "This system's network name"
+        }
+      ],
       "no": "no hostname",
       "description": "Changer le nom de l'équipement (et donc le prompt).",
       "theme": "ssh",
@@ -213,10 +468,22 @@
     {
       "id": "enable-secret",
       "syntaxe": "enable secret <word>",
-      "modes": ["global"],
+      "modes": [
+        "global"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
-      "arguments": [{ "nom": "mot de passe", "type": "word", "description": "Mot de passe chiffré du mode privilégié" }],
+      "appareils": [
+        "router",
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "mot de passe",
+          "type": "word",
+          "description": "Mot de passe chiffré du mode privilégié",
+          "aide": "The UNENCRYPTED (cleartext) 'enable' secret"
+        }
+      ],
       "no": "no enable secret",
       "description": "Protéger l'accès au mode privilégié (mot de passe chiffré).",
       "theme": "ssh",
@@ -226,10 +493,22 @@
     {
       "id": "enable-password",
       "syntaxe": "enable password <word>",
-      "modes": ["global"],
+      "modes": [
+        "global"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
-      "arguments": [{ "nom": "mot de passe", "type": "word", "description": "Mot de passe en clair du mode privilégié" }],
+      "appareils": [
+        "router",
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "mot de passe",
+          "type": "word",
+          "description": "Mot de passe en clair du mode privilégié",
+          "aide": "The UNENCRYPTED (cleartext) 'enable' password"
+        }
+      ],
       "no": "no enable password",
       "description": "Protéger l'accès au mode privilégié (mot de passe en clair).",
       "theme": "ssh",
@@ -239,10 +518,22 @@
     {
       "id": "ip-domain-name",
       "syntaxe": "ip domain-name <word>",
-      "modes": ["global"],
+      "modes": [
+        "global"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
-      "arguments": [{ "nom": "domaine", "type": "word", "description": "Nom de domaine, ex. mydomain.com" }],
+      "appareils": [
+        "router",
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "domaine",
+          "type": "word",
+          "description": "Nom de domaine, ex. mydomain.com",
+          "aide": "Default domain name"
+        }
+      ],
       "no": "no ip domain-name",
       "description": "Définir le nom de domaine (nécessaire pour générer les clés RSA).",
       "theme": "ssh",
@@ -252,9 +543,14 @@
     {
       "id": "crypto-key-generate-rsa",
       "syntaxe": "crypto key generate rsa",
-      "modes": ["global"],
+      "modes": [
+        "global"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Générer la paire de clés RSA utilisée par SSH (demande ensuite la taille du module).",
@@ -265,11 +561,25 @@
     },
     {
       "id": "ip-ssh-version",
-      "syntaxe": "ip ssh version 2",
-      "modes": ["global"],
+      "syntaxe": "ip ssh version <number>",
+      "modes": [
+        "global"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
-      "arguments": [],
+      "appareils": [
+        "router",
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "version",
+          "type": "number",
+          "min": 1,
+          "max": 2,
+          "aide": "Protocol version",
+          "description": "Version de SSH (2)"
+        }
+      ],
       "no": "no ip ssh version",
       "description": "Forcer la version 2 de SSH.",
       "theme": "ssh",
@@ -280,12 +590,27 @@
     {
       "id": "username-password",
       "syntaxe": "username <word> password <word>",
-      "modes": ["global"],
+      "modes": [
+        "global"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [
-        { "nom": "utilisateur", "type": "word", "description": "Nom d'utilisateur local" },
-        { "nom": "mot de passe", "type": "word", "description": "Mot de passe de cet utilisateur" }
+        {
+          "nom": "utilisateur",
+          "type": "word",
+          "description": "Nom d'utilisateur local",
+          "aide": "User name"
+        },
+        {
+          "nom": "mot de passe",
+          "type": "word",
+          "description": "Mot de passe de cet utilisateur",
+          "aide": "The UNENCRYPTED (cleartext) user password"
+        }
       ],
       "no": "no username <word>",
       "description": "Créer un compte local (utilisé par login local).",
@@ -296,9 +621,14 @@
     {
       "id": "login-local",
       "syntaxe": "login local",
-      "modes": ["line"],
+      "modes": [
+        "line"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": "no login local",
       "description": "Authentifier les connexions avec les comptes locaux (username).",
@@ -309,9 +639,14 @@
     {
       "id": "login",
       "syntaxe": "login",
-      "modes": ["line"],
+      "modes": [
+        "line"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": "no login",
       "description": "Demander le mot de passe de la ligne à la connexion.",
@@ -322,10 +657,22 @@
     {
       "id": "line-password",
       "syntaxe": "password <word>",
-      "modes": ["line"],
+      "modes": [
+        "line"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
-      "arguments": [{ "nom": "mot de passe", "type": "word", "description": "Mot de passe de la ligne" }],
+      "appareils": [
+        "router",
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "mot de passe",
+          "type": "word",
+          "description": "Mot de passe de la ligne",
+          "aide": "The UNENCRYPTED (cleartext) line password"
+        }
+      ],
       "no": "no password",
       "description": "Définir le mot de passe d'une ligne console ou vty.",
       "theme": "ssh",
@@ -335,9 +682,14 @@
     {
       "id": "transport-input-ssh",
       "syntaxe": "transport input ssh",
-      "modes": ["line"],
+      "modes": [
+        "line"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": "no transport input",
       "description": "N'autoriser que SSH sur les lignes vty.",
@@ -348,55 +700,126 @@
     {
       "id": "ip-address",
       "syntaxe": "ip address <ipv4> <mask>",
-      "modes": ["if", "subif"],
+      "modes": [
+        "if",
+        "subif"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [
-        { "nom": "adresse", "type": "ipv4", "description": "Adresse IP de l'interface" },
-        { "nom": "masque", "type": "mask", "description": "Masque de sous-réseau" }
+        {
+          "nom": "adresse",
+          "type": "ipv4",
+          "description": "Adresse IP de l'interface",
+          "aide": "IP address"
+        },
+        {
+          "nom": "masque",
+          "type": "mask",
+          "description": "Masque de sous-réseau",
+          "aide": "IP subnet mask"
+        }
       ],
       "no": "no ip address",
       "description": "Définir l'adresse IP d'une interface (ou de l'interface VLAN du switch).",
       "theme": "interfaces-routeur",
       "source": "p. 2",
-      "horsCours": false
+      "horsCours": false,
+      "portTypes": [
+        "routed",
+        "subif",
+        "svi"
+      ]
     },
     {
       "id": "description",
       "syntaxe": "description <line>",
-      "modes": ["if", "subif"],
+      "modes": [
+        "if",
+        "subif"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
-      "arguments": [{ "nom": "texte", "type": "line", "description": "Description libre de l'interface" }],
+      "appareils": [
+        "router",
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "texte",
+          "type": "line",
+          "description": "Description libre de l'interface",
+          "aide": "Up to 240 characters describing this interface"
+        }
+      ],
       "no": "no description",
       "description": "Ajouter une description à l'interface.",
       "theme": "interfaces-routeur",
       "source": null,
-      "horsCours": true
+      "horsCours": true,
+      "portTypes": [
+        "routed",
+        "subif",
+        "switchport",
+        "svi"
+      ]
     },
     {
       "id": "shutdown",
       "syntaxe": "shutdown",
-      "modes": ["if", "subif"],
+      "modes": [
+        "if",
+        "subif"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": "no shutdown",
       "description": "Désactiver l'interface ; « no shutdown » l'active (désactivée par défaut sur un routeur).",
       "theme": "interfaces-routeur",
       "source": "p. 2",
-      "horsCours": false
+      "horsCours": false,
+      "portTypes": [
+        "routed",
+        "subif",
+        "switchport",
+        "svi"
+      ]
     },
     {
       "id": "ip-route",
       "syntaxe": "ip route <ipv4> <mask> <ipv4>",
-      "modes": ["global"],
+      "modes": [
+        "global"
+      ],
       "versMode": null,
-      "appareils": ["router"],
+      "appareils": [
+        "router"
+      ],
       "arguments": [
-        { "nom": "destination", "type": "ipv4", "description": "Réseau de destination (0.0.0.0 pour la route par défaut)" },
-        { "nom": "masque", "type": "mask", "description": "Masque du réseau de destination (0.0.0.0 pour la route par défaut)" },
-        { "nom": "prochain saut", "type": "ipv4", "description": "Adresse IP du routeur voisin" }
+        {
+          "nom": "destination",
+          "type": "ipv4",
+          "description": "Réseau de destination (0.0.0.0 pour la route par défaut)",
+          "aide": "Destination prefix"
+        },
+        {
+          "nom": "masque",
+          "type": "mask",
+          "description": "Masque du réseau de destination (0.0.0.0 pour la route par défaut)",
+          "aide": "Destination prefix mask"
+        },
+        {
+          "nom": "prochain saut",
+          "type": "ipv4",
+          "description": "Adresse IP du routeur voisin",
+          "aide": "Forwarding router's address"
+        }
       ],
       "no": "no ip route <ipv4> <mask> <ipv4>",
       "description": "Configurer une route statique, ou la route par défaut avec 0.0.0.0 0.0.0.0.",
@@ -406,14 +829,35 @@
     },
     {
       "id": "access-list-standard",
-      "syntaxe": "access-list <aclStd> permit <ipv4> <wildcard>",
-      "modes": ["global"],
+      "syntaxe": "access-list <aclStd> permit <ipv4> [<wildcard>]",
+      "modes": [
+        "global"
+      ],
       "versMode": null,
-      "appareils": ["router"],
+      "appareils": [
+        "router"
+      ],
       "arguments": [
-        { "nom": "numéro", "type": "aclStd", "description": "Numéro d'ACL standard, ex. 1" },
-        { "nom": "réseau", "type": "ipv4", "description": "Réseau autorisé" },
-        { "nom": "masque inversé", "type": "wildcard", "description": "Wildcard, ex. 0.0.0.255" }
+        {
+          "nom": "numéro",
+          "type": "aclStd",
+          "description": "Numéro d'ACL standard, ex. 1",
+          "min": 1,
+          "max": 99,
+          "aide": "IP standard access list"
+        },
+        {
+          "nom": "réseau",
+          "type": "ipv4",
+          "description": "Réseau autorisé",
+          "aide": "Address to match"
+        },
+        {
+          "nom": "masque inversé",
+          "type": "wildcard",
+          "description": "Wildcard, ex. 0.0.0.255",
+          "aide": "Wildcard bits"
+        }
       ],
       "no": "no access-list <aclStd>",
       "description": "ACL standard qui définit les adresses autorisées à être traduites par le NAT.",
@@ -424,40 +868,74 @@
     {
       "id": "ip-nat-inside",
       "syntaxe": "ip nat inside",
-      "modes": ["if", "subif"],
+      "modes": [
+        "if",
+        "subif"
+      ],
       "versMode": null,
-      "appareils": ["router"],
+      "appareils": [
+        "router"
+      ],
       "arguments": [],
       "no": "no ip nat inside",
       "description": "Marquer l'interface côté réseau privé (inside).",
       "theme": "nat",
       "source": "p. 3",
-      "horsCours": false
+      "horsCours": false,
+      "portTypes": [
+        "routed",
+        "subif"
+      ]
     },
     {
       "id": "ip-nat-outside",
       "syntaxe": "ip nat outside",
-      "modes": ["if", "subif"],
+      "modes": [
+        "if",
+        "subif"
+      ],
       "versMode": null,
-      "appareils": ["router"],
+      "appareils": [
+        "router"
+      ],
       "arguments": [],
       "no": "no ip nat outside",
       "description": "Marquer l'interface côté réseau public (outside).",
       "theme": "nat",
       "source": "p. 3",
-      "horsCours": false
+      "horsCours": false,
+      "portTypes": [
+        "routed",
+        "subif"
+      ]
     },
     {
       "id": "ip-nat-inside-source-overload",
-      "syntaxe": "ip nat inside source list <aclStd> interface <interface> overload",
-      "modes": ["global"],
-      "versMode": null,
-      "appareils": ["router"],
-      "arguments": [
-        { "nom": "liste", "type": "aclStd", "description": "Numéro de l'ACL qui sélectionne les adresses à traduire" },
-        { "nom": "interface", "type": "interface", "description": "Interface outside dont l'IP est partagée" }
+      "syntaxe": "ip nat inside source list <aclStd> interface <interface> [overload]",
+      "modes": [
+        "global"
       ],
-      "no": "no ip nat inside source list <aclStd> interface <interface> overload",
+      "versMode": null,
+      "appareils": [
+        "router"
+      ],
+      "arguments": [
+        {
+          "nom": "liste",
+          "type": "aclStd",
+          "description": "Numéro de l'ACL qui sélectionne les adresses à traduire",
+          "min": 1,
+          "max": 99,
+          "aide": "Access list number for local addresses"
+        },
+        {
+          "nom": "interface",
+          "type": "interface",
+          "description": "Interface outside dont l'IP est partagée",
+          "aide": ""
+        }
+      ],
+      "no": "no ip nat inside source list <aclStd> interface <interface> [overload]",
       "description": "Activer le NAT Overload (PAT) : les adresses de l'ACL sortent avec l'IP de l'interface outside.",
       "theme": "nat",
       "source": "p. 3",
@@ -466,115 +944,211 @@
     {
       "id": "encapsulation-dot1q",
       "syntaxe": "encapsulation dot1Q <vlanId>",
-      "modes": ["subif"],
+      "modes": [
+        "subif"
+      ],
       "versMode": null,
-      "appareils": ["router"],
-      "arguments": [{ "nom": "vlan", "type": "vlanId", "description": "VLAN transporté par cette sous-interface" }],
+      "appareils": [
+        "router"
+      ],
+      "arguments": [
+        {
+          "nom": "vlan",
+          "type": "vlanId",
+          "description": "VLAN transporté par cette sous-interface",
+          "min": 1,
+          "max": 4094,
+          "aide": "IEEE 802.1Q VLAN ID"
+        }
+      ],
       "no": "no encapsulation dot1Q",
       "description": "Associer la sous-interface à un VLAN avec l'encapsulation 802.1Q.",
       "theme": "sous-interfaces",
       "source": "p. 3-4",
-      "horsCours": false
+      "horsCours": false,
+      "portTypes": [
+        "subif"
+      ]
     },
     {
       "id": "speed",
       "syntaxe": "speed {10 | 100 | 1000 | auto}",
-      "modes": ["if"],
+      "modes": [
+        "if"
+      ],
       "versMode": null,
-      "appareils": ["switch", "router"],
-      "arguments": [{ "nom": "vitesse", "type": "enum", "valeurs": ["10", "100", "1000", "auto"], "description": "Vitesse en Mb/s" }],
+      "appareils": [
+        "switch",
+        "router"
+      ],
+      "arguments": [],
       "no": "no speed",
       "description": "Forcer la vitesse de l'interface (auto-négociée par défaut).",
       "theme": "interfaces-switch",
       "source": "p. 5",
-      "horsCours": false
+      "horsCours": false,
+      "portTypes": [
+        "routed",
+        "switchport"
+      ]
     },
     {
       "id": "duplex",
       "syntaxe": "duplex {full | half | auto}",
-      "modes": ["if"],
+      "modes": [
+        "if"
+      ],
       "versMode": null,
-      "appareils": ["switch", "router"],
-      "arguments": [{ "nom": "mode", "type": "enum", "valeurs": ["full", "half", "auto"], "description": "Mode duplex" }],
+      "appareils": [
+        "switch",
+        "router"
+      ],
+      "arguments": [],
       "no": "no duplex",
       "description": "Forcer le mode duplex de l'interface.",
       "theme": "interfaces-switch",
       "source": "p. 5",
-      "horsCours": false
+      "horsCours": false,
+      "portTypes": [
+        "routed",
+        "switchport"
+      ]
     },
     {
       "id": "power-inline-auto",
       "syntaxe": "power inline auto",
-      "modes": ["if"],
+      "modes": [
+        "if"
+      ],
       "versMode": null,
-      "appareils": ["switch"],
+      "appareils": [
+        "switch"
+      ],
       "arguments": [],
       "no": "power inline never",
       "description": "Activer le PoE (alimentation par le câble Ethernet) sur le port.",
       "theme": "interfaces-switch",
       "source": "p. 5",
       "horsCours": false,
-      "doute": "Le switch 2960 de Packet Tracer ne gère pas le PoE et refuse probablement cette commande."
+      "doute": "Le PoE n'existe pas sur le 2960 de Packet Tracer. La commande est acceptée sans rien changer, puisque « auto » est le réglage par défaut des switches PoE.",
+      "portTypes": [
+        "switchport"
+      ]
     },
     {
       "id": "switchport-mode-access",
       "syntaxe": "switchport mode access",
-      "modes": ["if"],
+      "modes": [
+        "if"
+      ],
       "versMode": null,
-      "appareils": ["switch"],
+      "appareils": [
+        "switch"
+      ],
       "arguments": [],
       "no": "no switchport mode",
       "description": "Passer le port en mode accès (un seul VLAN).",
       "theme": "vlan",
       "source": "p. 6",
-      "horsCours": false
+      "horsCours": false,
+      "portTypes": [
+        "switchport"
+      ]
     },
     {
       "id": "switchport-access-vlan",
       "syntaxe": "switchport access vlan <vlanId>",
-      "modes": ["if"],
+      "modes": [
+        "if"
+      ],
       "versMode": null,
-      "appareils": ["switch"],
-      "arguments": [{ "nom": "vlan", "type": "vlanId", "description": "VLAN auquel assigner le port" }],
+      "appareils": [
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "vlan",
+          "type": "vlanId",
+          "description": "VLAN auquel assigner le port",
+          "min": 1,
+          "max": 4094,
+          "aide": "VLAN ID of the VLAN when this port is in access mode"
+        }
+      ],
       "no": "no switchport access vlan",
       "description": "Assigner le port à un VLAN.",
       "theme": "vlan",
       "source": "p. 5-6",
-      "horsCours": false
+      "horsCours": false,
+      "portTypes": [
+        "switchport"
+      ]
     },
     {
       "id": "switchport-mode-trunk",
       "syntaxe": "switchport mode trunk",
-      "modes": ["if"],
+      "modes": [
+        "if"
+      ],
       "versMode": null,
-      "appareils": ["switch"],
+      "appareils": [
+        "switch"
+      ],
       "arguments": [],
       "no": "no switchport mode",
       "description": "Passer le port en mode trunk (plusieurs VLANs).",
       "theme": "trunk-switch",
       "source": "p. 6-7",
-      "horsCours": false
+      "horsCours": false,
+      "portTypes": [
+        "switchport"
+      ]
     },
     {
       "id": "switchport-trunk-allowed-vlan",
       "syntaxe": "switchport trunk allowed vlan <vlanList>",
-      "modes": ["if"],
+      "modes": [
+        "if"
+      ],
       "versMode": null,
-      "appareils": ["switch"],
-      "arguments": [{ "nom": "vlans", "type": "vlanList", "description": "VLANs autorisés, ex. 10,20" }],
+      "appareils": [
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "vlans",
+          "type": "vlanList",
+          "description": "VLANs autorisés, ex. 10,20",
+          "aide": "VLAN IDs of the allowed VLANs when this port is in trunking mode"
+        }
+      ],
       "no": "no switchport trunk allowed vlan",
       "description": "Définir les VLANs autorisés à passer par le trunk.",
       "theme": "trunk-switch",
       "source": "p. 7",
-      "horsCours": false
+      "horsCours": false,
+      "portTypes": [
+        "switchport"
+      ]
     },
     {
       "id": "vlan-name",
       "syntaxe": "name <word>",
-      "modes": ["vlan"],
+      "modes": [
+        "vlan"
+      ],
       "versMode": null,
-      "appareils": ["switch"],
-      "arguments": [{ "nom": "nom", "type": "word", "description": "Nom du VLAN, ex. Ventes" }],
+      "appareils": [
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "nom",
+          "type": "word",
+          "description": "Nom du VLAN, ex. Ventes",
+          "aide": "The ascii name for the VLAN"
+        }
+      ],
       "no": "no name",
       "description": "Nommer le VLAN.",
       "theme": "vlan",
@@ -584,9 +1158,14 @@
     {
       "id": "copy-run-start",
       "syntaxe": "copy running-config startup-config",
-      "modes": ["priv"],
+      "modes": [
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Sauvegarder la configuration en cours dans la NVRAM.",
@@ -596,10 +1175,15 @@
     },
     {
       "id": "write-memory",
-      "syntaxe": "write memory",
-      "modes": ["priv"],
+      "syntaxe": "write [memory]",
+      "modes": [
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Raccourci historique de copy running-config startup-config (« wr »).",
@@ -610,9 +1194,15 @@
     {
       "id": "show-ip-interface-brief",
       "syntaxe": "show ip interface brief",
-      "modes": ["user", "priv"],
+      "modes": [
+        "user",
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Résumé des interfaces : IP, statut et protocole.",
@@ -623,9 +1213,14 @@
     {
       "id": "show-ip-route",
       "syntaxe": "show ip route",
-      "modes": ["user", "priv"],
+      "modes": [
+        "user",
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["router"],
+      "appareils": [
+        "router"
+      ],
       "arguments": [],
       "no": null,
       "description": "Afficher la table de routage.",
@@ -636,9 +1231,14 @@
     {
       "id": "show-running-config",
       "syntaxe": "show running-config",
-      "modes": ["priv"],
+      "modes": [
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Afficher la configuration en cours.",
@@ -649,9 +1249,14 @@
     {
       "id": "show-startup-config",
       "syntaxe": "show startup-config",
-      "modes": ["priv"],
+      "modes": [
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
+      "appareils": [
+        "router",
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Afficher la configuration sauvegardée.",
@@ -662,9 +1267,14 @@
     {
       "id": "show-vlan",
       "syntaxe": "show vlan",
-      "modes": ["user", "priv"],
+      "modes": [
+        "user",
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["switch"],
+      "appareils": [
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Afficher les informations détaillées sur les VLANs.",
@@ -675,9 +1285,14 @@
     {
       "id": "show-vlan-brief",
       "syntaxe": "show vlan brief",
-      "modes": ["user", "priv"],
+      "modes": [
+        "user",
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["switch"],
+      "appareils": [
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Résumé des VLANs et de leurs ports.",
@@ -688,9 +1303,14 @@
     {
       "id": "show-interfaces-trunk",
       "syntaxe": "show interfaces trunk",
-      "modes": ["user", "priv"],
+      "modes": [
+        "user",
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["switch"],
+      "appareils": [
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Afficher les ports trunk et les VLANs autorisés.",
@@ -702,9 +1322,14 @@
     {
       "id": "show-ip-nat-translations",
       "syntaxe": "show ip nat translations",
-      "modes": ["user", "priv"],
+      "modes": [
+        "user",
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["router"],
+      "appareils": [
+        "router"
+      ],
       "arguments": [],
       "no": null,
       "description": "Afficher la table des traductions NAT.",
@@ -715,9 +1340,14 @@
     {
       "id": "show-interfaces-status",
       "syntaxe": "show interfaces status",
-      "modes": ["user", "priv"],
+      "modes": [
+        "user",
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["switch"],
+      "appareils": [
+        "switch"
+      ],
       "arguments": [],
       "no": null,
       "description": "Résumé des ports du switch : statut, VLAN, duplex, vitesse.",
@@ -728,10 +1358,22 @@
     {
       "id": "show-interfaces-switchport",
       "syntaxe": "show interfaces <interface> switchport",
-      "modes": ["user", "priv"],
+      "modes": [
+        "user",
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["switch"],
-      "arguments": [{ "nom": "interface", "type": "interface", "description": "Port à inspecter" }],
+      "appareils": [
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "interface",
+          "type": "interface",
+          "description": "Port à inspecter",
+          "aide": ""
+        }
+      ],
       "no": null,
       "description": "Détails de switchport d'un port (mode, VLAN d'accès, trunk…).",
       "theme": "verification",
@@ -741,10 +1383,23 @@
     {
       "id": "ping",
       "syntaxe": "ping <ipv4>",
-      "modes": ["user", "priv"],
+      "modes": [
+        "user",
+        "priv"
+      ],
       "versMode": null,
-      "appareils": ["router", "switch"],
-      "arguments": [{ "nom": "adresse", "type": "ipv4", "description": "Adresse à tester" }],
+      "appareils": [
+        "router",
+        "switch"
+      ],
+      "arguments": [
+        {
+          "nom": "adresse",
+          "type": "host",
+          "description": "Adresse à tester",
+          "aide": "Ping destination address or hostname"
+        }
+      ],
       "no": null,
       "description": "Vérifier la connectivité avec un autre équipement.",
       "theme": "verification",

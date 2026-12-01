@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IOS Trainer</title>
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>IOS Trainer</h1>
+      <p>Simulateur de CLI Cisco IOS pour réviser les commandes du cours</p>
+    </header>
+    <main class="layout">
+      <nav id="device-tabs" class="device-tabs" role="tablist" aria-label="Équipements"></nav>
+      <section class="pt-window" aria-labelledby="window-title">
+        <div class="pt-titlebar" id="window-title">Router0</div>
+        <div class="pt-body">
+          <div class="pt-caption">IOS Command Line Interface</div>
+          <div id="terminal-host" class="terminal-host"></div>
+        </div>
+      </section>
+      <aside class="hints">
+        <h2>Raccourcis</h2>
+        <dl>
+          <dt>Entrée</dt><dd>démarrer la console / valider</dd>
+          <dt>Tab</dt><dd>compléter un mot (si un seul choix possible)</dd>
+          <dt>?</dt><dd>aide contextuelle (<code>?</code>, <code>sh?</code>, <code>show ?</code>)</dd>
+          <dt>↑ ↓</dt><dd>historique (séparé EXEC / configuration)</dd>
+          <dt>Ctrl+A / Ctrl+E</dt><dd>début / fin de ligne</dd>
+          <dt>Ctrl+Z</dt><dd>retour en mode privilégié</dd>
+          <dt>--More--</dt><dd>Espace : page suivante · Entrée : ligne suivante</dd>
+        </dl>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
