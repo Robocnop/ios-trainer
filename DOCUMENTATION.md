@@ -1,0 +1,135 @@
+# Documentation technique
+
+Guide pour faire évoluer IOS Trainer : ajouter des commandes ou des exercices, comprendre le moteur, déployer et administrer.
+
+## 1. Architecture
+
+```
+content/commands.json ─┐
+content/ios-keywords.json ─┼─► grammar.ts (arbre de commandes par appareil / mode / type de port)
+                         │        │
+                         │        ▼
+saisie ──► terminal.ts ──► session.ts ──► parser.ts (abréviations, ambiguïtés, ^, ?, Tab)
+              │               │                │
+              │               │                ▼
+              │               │           handlers.ts ──► device.ts (état) ──► show.ts (sorties)
+              │               │                                  │
+              │               ▼                                  ▼
+              │          coach.ts / progress.ts           network.ts (liens, VLAN, routage, NAT, ping)
+              ▼
+        exercises.ts ──► world.ts + checks.ts (validation sur l'état final)
+```
+
+| Fichier | Rôle |
+|---|---|
+| `src/engine/grammar.ts` | Construit l'arbre à partir des JSON. La syntaxe accepte `<arg>`, `[optionnel]` et `{a \| b}`. Les formes `no` sont générées depuis le champ `no`. Les mots-clés présents seulement dans `ios-keywords.json` deviennent des nœuds « non simulés ». |
+| `src/engine/parser.ts` | `parse`, `help` (`?`), `complete` (Tab), `suggest` (suggestion grise) et `errorCandidates`. Un mot-clé tapé en entier l'emporte sur l'ambiguïté (`speed 10`). |
+| `src/engine/session.ts` | Modes et prompts, `do`, repli sur les commandes globales depuis un sous-mode (comme IOS), questions interactives (mot de passe, `copy run start`, RSA), messages `%LINK`, `%LINEPROTO` et `%SYS`. |
+| `src/engine/handlers.ts` | Un handler par `id` de commande. Il modifie l'état ou produit une sortie. |
+| `src/engine/device.ts` | État d'un 2911 ou d'un 2960 : interfaces, VLANs, routes, ACL, NAT, lignes, startup-config. |
+| `src/engine/show.ts` | Sorties `show` générées depuis l'état, au format Packet Tracer. |
+| `src/engine/network.ts` | Topologie des scénarios : segments L2 (VLAN et trunk), routage, NAT overload, ping avec ARP. |
+| `src/learn/progress.ts` | Maîtrise par commande (boîtes de Leitner) et résultats des exercices, stockés dans le localStorage puis synchronisés. |
+| `src/learn/coach.ts` | Règles des niveaux d'aide : Tab, `?`, suggestion grise, aide masquée pour une commande maîtrisée. |
+| `src/cloud/` | Connexion Discord (flux implicite) et client de l'API. |
+| `worker/worker.js` | API Cloudflare (D1) : `/me`, `/progress`, `/admin/users`. |
+
+## 2. Ajouter une commande
+
+1. Dans `content/commands.json`, ajoute une entrée :
+   ```json
+   {
+     "id": "mon-id",
+     "syntaxe": "ip default-gateway <ipv4>",
+     "modes": ["global"],
+     "appareils": ["switch"],
+     "arguments": [{ "nom": "passerelle", "type": "ipv4", "description": "…", "aide": "IP address of default gateway" }],
+     "no": "no ip default-gateway",
+     "description": "Description en français",
+     "theme": "vlan",
+     "source": "p. 6",
+     "horsCours": false
+   }
+   ```
+   - Les types d'arguments sont `ipv4`, `mask`, `wildcard`, `interface`, `subinterface`, `vlanId`, `vlanList`, `aclStd`, `number` (avec `min` et `max`), `word`, `line` et `host`.
+   - En mode interface, `portTypes` limite la commande à certains types de ports : `routed`, `subif`, `switchport` ou `svi`.
+   - Une commande qui n'est pas dans le PDF prend `"horsCours": true` et `"source": null`.
+2. Dans `content/ios-keywords.json`, ajoute l'aide IOS (en anglais) de chaque mot-clé, dans le bon mode. Le test « chaque mot-clé simulé a son aide IOS » échoue s'il en manque une.
+3. Dans `src/engine/handlers.ts`, ajoute le handler sous le même `id`. Le test « chaque commande a un handler » le vérifie.
+4. Si la commande modifie la configuration, ajoute sa ligne dans `configBody()` de `src/engine/show.ts`.
+
+Ne jamais inventer une syntaxe IOS : en cas de doute, il faut la vérifier dans Packet Tracer.
+
+## 3. Ajouter un exercice
+
+Les exercices se trouvent dans `content/exercises/` : `flash.json`, `taches.json`, `depannage.json` et `scenarios.json`.
+
+**Flash :** on fournit `appareil`, `setup` (les commandes jouées avant de rendre la main) et `attendu`, qui accepte un ou plusieurs `{ cmd, negated?, args?, words? }`. `correction[0]` est la réponse affichée.
+
+**Configuration et dépannage :** on fournit `setup` (pour un dépannage, c'est lui qui introduit l'erreur), `objectifs` (une liste de `{ texte, check }`) et `correction`.
+
+**Scénario :** on fournit `devices` (avec des coordonnées `x` et `y` sur un canevas de 800×310, et `kind` qui vaut `router`, `switch` ou `pc`), `links` (paires `"R1:GigabitEthernet0/0"`), des objectifs avec `device`, et `correction` sous forme d'objet `{ "R1": [...], "S1": [...] }`. Un appareil `verrouille` est préconfiguré, par exemple le routeur du FAI.
+
+Les types de vérification disponibles sont `hostname`, `ifaceIp`, `ifaceUp`, `enablePass`, `domain`, `rsa`, `sshVersion`, `user`, `vty`, `route`, `noRoute`, `acl`, `nat`, `natOverload`, `encap`, `vlan`, `access`, `trunk`, `speed`, `duplex`, `saved` et `ping` (`from`, `to`). Leur définition se trouve dans `src/exercises/types.ts`.
+
+`npm test` contrôle automatiquement chaque exercice dans un environnement neuf : au moins un objectif doit être faux au départ, et la correction officielle doit les valider tous.
+
+## 4. Niveaux d'aide et maîtrise
+
+- **Guidé** : Tab, `?`, suggestion grise (acceptée avec →) et panneau des commandes possibles. Les réussites y comptent comme « vues ».
+- **Entraînement** : Tab et `?`. Une commande tapée sans aide fait progresser sa maîtrise.
+- **Examen** : aucune aide.
+- **Maîtrise** : la boîte monte d'un cran seulement si la réussite est sans aide et que la date de révision est passée. Les délais sont de 30 s, 5 min, 1 j, 3 j, 7 j puis 21 j. À partir de la boîte 3, l'aide est masquée pour la commande.
+- **Erreur** : une erreur qui vise au plus 3 commandes fait redescendre chacune sous le seuil de maîtrise, et son aide revient.
+
+## 5. Déploiement
+
+### Site (GitHub Pages)
+Chaque push sur `main` lance `.github/workflows/pages.yml`, qui enchaîne `npm ci`, `npm test`, `npm run build` puis la publication. Si un test échoue, rien n'est publié.
+
+La configuration publique se trouve dans `.env.production` :
+```
+VITE_DISCORD_CLIENT_ID=1577389351191707759
+VITE_API_URL=https://ios-trainer-api.robocnop.workers.dev
+```
+
+### API (Cloudflare Worker + D1)
+- Le Worker s'appelle `ios-trainer-api`, la base D1 `ios-trainer` et le schéma est dans `worker/schema.sql`.
+- Pour redéployer après une modification de `worker/worker.js` :
+  ```bash
+  cd worker
+  npx wrangler login      # une seule fois
+  npx wrangler deploy
+  ```
+- Pour (re)créer les tables : `npx wrangler d1 execute ios-trainer --remote --file=schema.sql`.
+- Le Worker ne stocke aucun secret. Il vérifie chaque jeton Discord auprès de `discord.com/api/users/@me` et garde le résultat en cache 10 minutes, sous forme d'empreinte SHA-256.
+
+### Administrateurs
+Les ID Discord des admins sont dans `ADMIN_IDS` (`worker/wrangler.toml`), séparés par des virgules. Le compte admin actuel est `564871522750300160`. Il faut redéployer le Worker après une modification. La vérification est faite côté serveur : masquer l'onglet ne suffirait pas à protéger les données.
+
+### Application Discord
+- Elle se configure sur https://discord.com/developers/applications, sous OAuth2 puis Redirects.
+- Les adresses déclarées doivent être identiques au caractère près, sans espace : `https://robocnop.github.io/ios-trainer/` et `http://localhost:5173/`. Il faut cliquer sur « Enregistrer les modifications ».
+- Aucun Client Secret n'est utilisé.
+
+### Origines autorisées (CORS)
+Les adresses du site autorisées à appeler l'API sont dans `ALLOWED_ORIGINS` (`worker/wrangler.toml`). Il faut en ajouter une en cas de changement d'adresse du site.
+
+## 6. Développement local
+
+```bash
+npm install
+npm run dev
+```
+Sans `.env.development.local`, l'app démarre en **mode local**, sans compte et avec la progression dans le navigateur seulement. Pour tester la vraie connexion en local, crée `.env.development.local` avec les deux variables ci-dessus.
+
+## 7. Points à vérifier dans Packet Tracer
+
+Ces formats ont été écrits de mémoire. Ils sont à confirmer avec une capture de Packet Tracer :
+- la position du `^` (début du mot fautif) ;
+- l'absence d'en-tête pour `?` en `(config-if)` ;
+- la plage « 360 to 2048 » de la question RSA ;
+- `Vlan1` en « up / down » sans port actif ;
+- les VLAN 1002 à 1005 affichés « active ».
+
+Le PDF du cours n'est pas publié. Pour travailler sur le contenu, place-le dans `docs/` (dossier ignoré par git).

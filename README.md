@@ -46,4 +46,6 @@ npm run build    # site statique dans dist/
 - **API** : Cloudflare Worker `ios-trainer-api` (https://ios-trainer-api.robocnop.workers.dev) et base D1 `ios-trainer`. Les comptes admin sont listés dans `ADMIN_IDS` (`worker/wrangler.toml`).
 - **Configuration du site** : `.env.production` (`VITE_DISCORD_CLIENT_ID`, `VITE_API_URL`). Ces valeurs sont publiques.
 
+📘 **[Documentation technique](DOCUMENTATION.md)** : architecture, ajout de commandes et d'exercices, déploiement, administration.
+
 Le PDF du cours n'est pas publié. Pour travailler sur le contenu, place-le localement dans `docs/` (dossier ignoré par git).
