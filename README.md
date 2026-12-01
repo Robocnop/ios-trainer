@@ -1,35 +1,49 @@
 # IOS Trainer
 
-Simulateur web de la CLI Cisco IOS (style Packet Tracer) pour mémoriser les commandes du cours.
-Le contenu pédagogique vient de `docs/cours.pdf`.
+**Simulateur de CLI Cisco IOS façon Packet Tracer pour réviser les commandes routeur et switch.**
 
-## Avancement
-- [x] Étape 1 : inventaire des commandes du PDF (`content/commands.json`)
-- [x] Étape 2 : moteur CLI (modes, abréviations, Tab, ?, erreurs IOS, état des appareils, show)
-- [x] Étape 3 : niveaux d'aide (Guidé / Entraînement / Examen), maîtrise par commande, tableau de bord
-- [x] Étape 4 : exercices (flash, configuration, dépannage, scénarios avec topologie) validés sur l'état final, simulation réseau (VLAN, trunk, routage, NAT, ping)
+👉 **[robocnop.github.io/ios-trainer](https://robocnop.github.io/ios-trainer/)** (connexion avec un compte Discord)
 
-## Lancer
-```
+On tape les commandes dans une vraie console IOS simulée (prompts, abréviations, Tab, `?`, messages d'erreur avec `^`, sorties `show` générées depuis l'état des équipements). L'aide diminue à mesure que les commandes sont maîtrisées, jusqu'à un mode examen sans aucune aide.
+
+## Fonctionnalités
+
+| | |
+|---|---|
+| **Console libre** | Un routeur 2911 et un switch 2960 vierges, avec les modes IOS, `do`, `no`, Ctrl+Z, l'historique et `--More--`. |
+| **3 niveaux d'aide** | *Guidé* (Tab, `?` et suggestion grise), *Entraînement* (comme dans Packet Tracer), *Examen* (aucune aide). |
+| **Maîtrise par commande** | Répétition espacée (boîtes de Leitner). L'aide disparaît pour une commande maîtrisée et revient après une erreur. |
+| **51 exercices** | 34 flash, 8 configurations, 6 dépannages et 3 scénarios avec topologie cliquable. Tous sont validés sur l'état final des équipements, pas sur le texte tapé. |
+| **Simulation réseau** | Liens, VLAN et trunk, sous-interfaces 802.1Q, routage statique, NAT overload, ping de bout en bout. |
+| **Progression** | Tableau de bord par thème du cours, synchronisé sur le compte Discord, avec export et import JSON. |
+| **Administration** | Liste des utilisateurs et de leur progression, réservée aux comptes admin. |
+| **Mobile et PWA** | Mise en page téléphone, barre de touches tactiles (Tab, `?`, flèches, Ctrl+Z), installable et utilisable hors ligne. |
+
+## Thèmes couverts
+Modes IOS · accès SSH · interfaces et adressage IP · routes statiques et route par défaut · NAT overload et ACL · sous-interfaces et `encapsulation dot1Q` · vitesse, duplex et PoE · VLANs et interface de gestion · trunk · commandes de vérification · sauvegarde de la configuration.
+
+## Développement
+```bash
 npm install
-npm run dev      # http://localhost:5173
-npm test         # tests Vitest du parseur et des sessions
+npm run dev      # http://localhost:5173 (sans configuration Discord, l'app démarre en mode local)
+npm test         # parseur, sessions, progression, exercices, réseau, API
 npm run build    # site statique dans dist/
 ```
 
-## Organisation
-- `content/commands.json` : commandes du cours (source PDF, page, mode, arguments, forme `no`)
-- `content/ios-keywords.json` : aide IOS en anglais et mots-clés réels non simulés (pour les ambiguïtés et `?`)
-- `src/engine/` : grammaire construite depuis les JSON, parseur, état des appareils, sorties `show`, session
-- `src/ui/terminal.ts` : éditeur de ligne façon console IOS sur xterm.js
-- `content/exercises/*.json` : exercices tirés du PDF ; `npm test` rejoue chaque correction et vérifie les objectifs
-- `src/engine/network.ts` : liens, VLAN/trunk, routage statique, NAT overload et ping entre équipements
+| Dossier | Rôle |
+|---|---|
+| `content/commands.json` | Commandes du cours : page source, mode IOS, arguments, forme `no`, `horsCours`. |
+| `content/ios-keywords.json` | Aide IOS (en anglais) et vrais mots-clés non simulés, pour des ambiguïtés réalistes. |
+| `content/exercises/*.json` | Exercices. `npm test` rejoue chaque correction et vérifie les objectifs. |
+| `src/engine/` | Grammaire construite depuis les JSON, parseur, état des équipements, sorties `show`, réseau. |
+| `src/learn/` | Niveaux d'aide et maîtrise par commande. |
+| `src/ui/` | Terminal xterm.js, exercices, topologie SVG, tableau de bord, administration. |
+| `worker/` | API Cloudflare Worker + base D1 (comptes et progression). |
 
-## En ligne
-- Site : https://robocnop.github.io/ios-trainer/ (déployé par `.github/workflows/pages.yml` à chaque push sur `main`)
-- Connexion obligatoire avec Discord (flux implicite, permission `identify`) ; la progression est enregistrée côté serveur.
-- API : Cloudflare Worker `worker/worker.js` + base D1 (`worker/schema.sql`, `worker/wrangler.toml`). Les administrateurs sont listés dans `ADMIN_IDS`.
-- Configuration du site : `.env.production` (`VITE_DISCORD_CLIENT_ID`, `VITE_API_URL`), valeurs publiques.
-- Installable comme application (PWA) et utilisable hors ligne une fois visitée.
+## Hébergement
+- **Site** : GitHub Pages, déployé par `.github/workflows/pages.yml` à chaque push sur `main` (tests compris).
+- **Connexion** : Discord OAuth2 en flux implicite, permission `identify` uniquement. Le Worker vérifie le jeton auprès de Discord, sans aucun secret côté serveur.
+- **API** : Cloudflare Worker `ios-trainer-api` (https://ios-trainer-api.robocnop.workers.dev) et base D1 `ios-trainer`. Les comptes admin sont listés dans `ADMIN_IDS` (`worker/wrangler.toml`).
+- **Configuration du site** : `.env.production` (`VITE_DISCORD_CLIENT_ID`, `VITE_API_URL`). Ces valeurs sont publiques.
 
-Le PDF du cours n'est pas publié : placez-le localement dans `docs/` (ignoré par git).
+Le PDF du cours n'est pas publié. Pour travailler sur le contenu, place-le localement dans `docs/` (dossier ignoré par git).
