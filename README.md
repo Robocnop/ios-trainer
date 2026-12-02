@@ -49,3 +49,8 @@ npm run build    # site statique dans dist/
 📘 **[Documentation technique](DOCUMENTATION.md)** : architecture, ajout de commandes et d'exercices, déploiement, administration.
 
 Le PDF du cours n'est pas publié. Pour travailler sur le contenu, place-le localement dans `docs/` (dossier ignoré par git).
+
+## Licence
+Code sous licence [MIT](LICENSE).
+
+Projet personnel à but pédagogique, non affilié à Cisco Systems, Inc. Cisco, Cisco IOS et Packet Tracer sont des marques de Cisco Systems, Inc. Le simulateur reproduit le comportement de la CLI pour l'entraînement ; il ne contient aucun code ni logiciel Cisco.
