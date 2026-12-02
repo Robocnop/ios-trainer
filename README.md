@@ -51,6 +51,6 @@ npm run build    # site statique dans dist/
 Le PDF du cours n'est pas publié. Pour travailler sur le contenu, place-le localement dans `docs/` (dossier ignoré par git).
 
 ## Licence
-Code sous licence [MIT](LICENSE).
+Copyright (C) 2026 Robocnop. Code sous licence [GNU GPL v3](LICENSE) ou toute version ultérieure : tu peux utiliser, modifier et redistribuer ce projet, à condition que toute version modifiée diffusée reste sous GPL avec son code source.
 
 Projet personnel à but pédagogique, non affilié à Cisco Systems, Inc. Cisco, Cisco IOS et Packet Tracer sont des marques de Cisco Systems, Inc. Le simulateur reproduit le comportement de la CLI pour l'entraînement ; il ne contient aucun code ni logiciel Cisco.
