@@ -336,7 +336,7 @@ export function interfacesStatus(d: Device): string[] {
     const speed = i.speed === 'auto' ? (up ? `a-${i.maxSpeed}` : 'auto') : i.speed;
     const type = i.maxSpeed === 1000 ? '10/100/1000BaseTX' : '10/100BaseTX';
     out.push(
-      `${shortName(i.name).padEnd(10)}${(i.description ?? '').slice(0, 18).padEnd(19)}${status.padEnd(13)}${vlan.padEnd(11)}${duplex.padEnd(8)}${speed.padEnd(6)}${type}`,
+      `${shortName(i.name).padEnd(10)}${(i.description ?? '').slice(0, 18).padEnd(19)}${status.padEnd(13)}${vlan.padEnd(11)}${duplex.padEnd(8)}${speed.padEnd(speed.length >= 6 ? 7 : 6)}${type}`,
     );
   }
   return out;

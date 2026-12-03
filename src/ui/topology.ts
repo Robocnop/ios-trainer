@@ -15,30 +15,35 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
 const shortPort = (p: string) =>
   p.replace('GigabitEthernet', 'G').replace('FastEthernet', 'Fa');
 
+// Flèche de longueur ±len le long d'un axe, avec une pointe en V.
+function arrow(x1: number, y1: number, x2: number, y2: number): SVGPathElement {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const h = 5;
+  const bx = x2 - ux * h;
+  const by = y2 - uy * h;
+  const d = `M${x1} ${y1}L${x2} ${y2}M${bx - uy * h * 0.8} ${by + ux * h * 0.8}L${x2} ${y2}L${bx + uy * h * 0.8} ${by - ux * h * 0.8}`;
+  return svg('path', { d, class: 'topo-glyph' });
+}
+
 function icon(kind: 'router' | 'switch' | 'pc'): SVGGElement {
   const g = svg('g', { class: `topo-icon topo-${kind}` });
   if (kind === 'router') {
-    g.append(svg('ellipse', { cx: 0, cy: 0, rx: 30, ry: 20, class: 'topo-body' }));
-    for (const [x1, y1, x2, y2] of [
-      [-14, -6, -2, -6],
-      [14, 6, 2, 6],
-      [-4, -13, -4, -2],
-      [4, 13, 4, 2],
-    ]) {
-      g.append(svg('line', { x1, y1, x2, y2, class: 'topo-glyph' }));
-    }
+    g.append(svg('path', { d: 'M-30 -4V8A30 14 0 0 0 30 8V-4Z', class: 'topo-body' }));
+    g.append(svg('ellipse', { cx: 0, cy: -4, rx: 30, ry: 14, class: 'topo-top' }));
+    g.append(arrow(-18, -4, 18, -4), arrow(18, -4, -18, -4), arrow(0, -12, 0, 4), arrow(0, 4, 0, -12));
   } else if (kind === 'switch') {
-    g.append(svg('rect', { x: -32, y: -16, width: 64, height: 32, rx: 5, class: 'topo-body' }));
-    for (const [x1, y, x2] of [
-      [-18, -6, 18],
-      [18, 6, -18],
-    ]) {
-      g.append(svg('line', { x1, y1: y, x2, y2: y, class: 'topo-glyph' }));
-    }
+    g.append(svg('path', { d: 'M-32 -8L-26 -18H26L32 -8V14H-32Z', class: 'topo-body' }));
+    g.append(svg('rect', { x: -32, y: -8, width: 64, height: 22, class: 'topo-top' }));
+    g.append(arrow(-22, 0, 22, 0), arrow(22, 7, -22, 7), arrow(-22, -4, 22, 4), arrow(22, -4, -22, 4));
   } else {
     g.append(svg('rect', { x: -22, y: -20, width: 44, height: 30, rx: 3, class: 'topo-body' }));
     g.append(svg('rect', { x: -17, y: -15, width: 34, height: 20, rx: 1, class: 'topo-screen' }));
-    g.append(svg('rect', { x: -12, y: 12, width: 24, height: 5, rx: 1, class: 'topo-body' }));
+    g.append(svg('path', { d: 'M-4 10H4L6 15H-6Z', class: 'topo-body' }));
+    g.append(svg('rect', { x: -14, y: 15, width: 28, height: 4, rx: 1.5, class: 'topo-body' }));
   }
   return g;
 }

@@ -1136,14 +1136,17 @@ pre {
   stroke-width: 2;
 }
 
-.topo-router .topo-body {
-  fill: #1f6f8b;
-  stroke: #134a5d;
+.topo-router .topo-body,
+.topo-switch .topo-body {
+  fill: #1c5f93;
+  stroke: #0f3d63;
 }
 
-.topo-switch .topo-body {
-  fill: #2e7d4f;
-  stroke: #1d5434;
+.topo-router .topo-top,
+.topo-switch .topo-top {
+  fill: #3b8fd1;
+  stroke: #0f3d63;
+  stroke-width: 2;
 }
 
 .topo-pc .topo-body {
@@ -1156,9 +1159,18 @@ pre {
 }
 
 .topo-glyph {
+  fill: none;
   stroke: #fff;
-  stroke-width: 2.4;
+  stroke-width: 2.2;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-color-scheme: dark) {
+  .topo-router .topo-top,
+  .topo-switch .topo-top {
+    fill: #4a9ee0;
+  }
 }
 
 /* ---------- Progression ---------- */
