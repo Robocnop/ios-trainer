@@ -9,12 +9,39 @@ function memoryStore() {
   const users = new Map<string, Record<string, unknown>>();
   const progress = new Map<string, { data: string; updated_at: number }>();
   const tokens = new Map<string, { user_id: string; expires_at: number }>();
-  const guests: { ip: string; country: string | null; user_agent: string | null; created_at: number }[] = [];
+  type GuestRow = {
+    id: number;
+    ip: string;
+    country: string | null;
+    user_agent: string | null;
+    created_at: number;
+    session_id: string;
+    last_seen: number;
+  };
+  const guests: GuestRow[] = [];
+  const bans = new Map<string, { ip: string; reason: string | null; created_at: number }>();
+  const commands: { id: number; target_type: string; target_id: string; kind: string; text: string | null }[] = [];
   return {
     users,
     guests,
-    async logGuest(g: { ip: string; country: string | null; userAgent: string | null }, now: number) {
-      guests.push({ ip: g.ip, country: g.country, user_agent: g.userAgent, created_at: now });
+    bans,
+    async logGuest(g: { ip: string; country: string | null; userAgent: string | null }, sessionId: string, now: number) {
+      guests.push({
+        id: guests.length + 1,
+        ip: g.ip,
+        country: g.country,
+        user_agent: g.userAgent,
+        created_at: now,
+        session_id: sessionId,
+        last_seen: now,
+      });
+    },
+    async guestBySession(sessionId: string) {
+      return guests.find((g) => g.session_id === sessionId) ?? null;
+    },
+    async touchGuest(id: number, now: number) {
+      const g = guests.find((x) => x.id === id);
+      if (g) g.last_seen = now;
     },
     async listGuests() {
       return [...guests].reverse();
@@ -26,10 +53,13 @@ function memoryStore() {
     async cacheToken(hash: string, userId: string, expiresAt: number) {
       tokens.set(hash, { user_id: userId, expires_at: expiresAt });
     },
-    async upsertUser(u: { id: string; username: string }, now: number) {
-      users.set(u.id, { id: u.id, username: u.username, global_name: null, avatar: null, created_at: now, last_seen: now });
+    async upsertUser(u: { id: string; username: string }, now: number, ip: string) {
+      users.set(u.id, { id: u.id, username: u.username, global_name: null, avatar: null, created_at: now, last_seen: now, last_ip: ip });
     },
-    async touch() {},
+    async touch(id: string, now: number, ip: string) {
+      const u = users.get(id);
+      if (u) Object.assign(u, { last_seen: now, last_ip: ip });
+    },
     async getUser(id: string) {
       return users.get(id);
     },
@@ -41,6 +71,27 @@ function memoryStore() {
     },
     async listUsers() {
       return [...users.values()].map((u) => ({ ...u, data: progress.get(u.id as string)?.data ?? null, updated_at: null }));
+    },
+    async isBanned(ip: string) {
+      return bans.has(ip);
+    },
+    async listBans() {
+      return [...bans.values()];
+    },
+    async addBan(ip: string, reason: string | null, now: number) {
+      bans.set(ip, { ip, reason, created_at: now });
+    },
+    async removeBan(ip: string) {
+      bans.delete(ip);
+    },
+    async addCommand(targetType: string, targetId: string, kind: string, text: string | null) {
+      commands.push({ id: commands.length + 1, target_type: targetType, target_id: targetId, kind, text });
+    },
+    async lastCommandId() {
+      return commands.length;
+    },
+    async commandsSince(targetType: string, targetId: string, since: number) {
+      return commands.filter((c) => c.target_type === targetType && c.target_id === targetId && c.id > since);
     },
   };
 }
@@ -131,5 +182,66 @@ describe('API du Worker', () => {
     const r = await call('POST', '/guest', undefined, undefined, { origin: 'https://ailleurs.example' });
     expect(r.status).toBe(403);
     expect(store.guests).toHaveLength(0);
+  });
+
+  it('le ping invité ne renvoie que les ordres envoyés après l’ouverture, kick et message compris', async () => {
+    const { call } = setup();
+    await call('POST', '/admin/commands', 'tok-admin', { targetType: 'guest', targetId: 1, kind: 'message', text: 'trop tôt' });
+    const { guestId } = await (await call('POST', '/guest', undefined, undefined, { 'cf-connecting-ip': '203.0.113.7' })).json();
+    const guest = (since?: number) =>
+      call('POST', '/ping', undefined, since === undefined ? {} : { since }, { 'x-guest-id': guestId });
+    const first = await (await guest()).json();
+    expect(first.commands).toEqual([]);
+
+    expect((await call('POST', '/admin/commands', 'tok-eleve', { targetType: 'guest', targetId: 1, kind: 'kick' })).status).toBe(403);
+    await call('POST', '/admin/commands', 'tok-admin', { targetType: 'guest', targetId: 1, kind: 'message', text: 'Bonjour' });
+    await call('POST', '/admin/commands', 'tok-admin', { targetType: 'guest', targetId: 1, kind: 'kick' });
+    const next = await (await guest(first.cursor)).json();
+    expect(next.commands).toEqual([
+      { kind: 'message', text: 'Bonjour' },
+      { kind: 'kick', text: null },
+    ]);
+    expect((await (await guest(next.cursor)).json()).commands).toEqual([]);
+  });
+
+  it('envoie un message à un compte Discord via son propre ping', async () => {
+    const { call } = setup();
+    const first = await (await call('POST', '/ping', 'tok-eleve', {})).json();
+    await call('POST', '/admin/commands', 'tok-admin', { targetType: 'user', targetId: '42', kind: 'message', text: 'Salut' });
+    const next = await (await call('POST', '/ping', 'tok-eleve', { since: first.cursor })).json();
+    expect(next.commands).toEqual([{ kind: 'message', text: 'Salut' }]);
+    const empty = await call('POST', '/admin/commands', 'tok-admin', { targetType: 'user', targetId: '42', kind: 'message', text: '  ' });
+    expect(empty.status).toBe(400);
+  });
+
+  it('une IP bannie est refusée en invité et sur un compte, mais jamais pour l’admin', async () => {
+    const { call } = setup();
+    const ip = { 'cf-connecting-ip': '198.51.100.9' };
+    const { guestId } = await (await call('POST', '/guest', undefined, undefined, ip)).json();
+    expect((await call('POST', '/admin/bans', 'tok-eleve', { ip: '198.51.100.9' })).status).toBe(403);
+    expect((await call('POST', '/admin/bans', 'tok-admin', { ip: '198.51.100.9', reason: 'spam' })).status).toBe(200);
+
+    const banned = await call('POST', '/guest', undefined, undefined, ip);
+    expect(banned.status).toBe(403);
+    expect(await banned.json()).toEqual({ error: 'banned' });
+    expect((await call('POST', '/ping', undefined, {}, { ...ip, 'x-guest-id': guestId })).status).toBe(403);
+    expect((await call('GET', '/me', 'tok-eleve', undefined, ip)).status).toBe(403);
+    expect((await call('GET', '/me', 'tok-admin', undefined, ip)).status).toBe(200);
+
+    const list = await (await call('GET', '/admin/bans', 'tok-admin')).json();
+    expect(list.bans).toMatchObject([{ ip: '198.51.100.9', reason: 'spam' }]);
+    await call('DELETE', '/admin/bans?ip=198.51.100.9', 'tok-admin');
+    expect((await call('POST', '/guest', undefined, undefined, ip)).status).toBe(200);
+  });
+
+  it('expose la dernière IP des comptes et la présence des invités à l’admin', async () => {
+    const { call } = setup();
+    await call('GET', '/me', 'tok-eleve', undefined, { 'cf-connecting-ip': '192.0.2.5' });
+    await call('POST', '/guest', undefined, undefined, { 'cf-connecting-ip': '192.0.2.6' });
+    const users = await (await call('GET', '/admin/users', 'tok-admin')).json();
+    expect(users.users.find((u: { id: string }) => u.id === '42').lastIp).toBe('192.0.2.5');
+    const guests = await (await call('GET', '/admin/guests', 'tok-admin')).json();
+    expect(guests.guests[0]).toMatchObject({ id: 1, ip: '192.0.2.6' });
+    expect(typeof guests.guests[0].lastSeen).toBe('number');
   });
 });

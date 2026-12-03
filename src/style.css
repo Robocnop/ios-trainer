@@ -1553,3 +1553,91 @@ tr.clickable:focus-visible {
     font-size: 1.1rem;
   }
 }
+
+/* ---------- Modération ---------- */
+
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-user .row-actions {
+  margin-top: 12px;
+}
+
+.presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.presence::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.presence-on {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.presence-on::before {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-soft);
+}
+
+.badge-banned {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--err-soft);
+  color: var(--err);
+  font-family: var(--font);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.system-message {
+  width: min(440px, calc(100vw - 32px));
+  padding: 22px 22px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.system-message::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.system-message h2 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+}
+
+.system-message p {
+  margin: 0 0 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.system-message .actions {
+  justify-content: flex-end;
+}
+
+.btn-guest:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

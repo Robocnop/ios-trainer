@@ -16,7 +16,7 @@ On tape les commandes dans une vraie console IOS simulée (prompts, abréviation
 | **51 exercices** | 34 flash, 8 configurations, 6 dépannages et 3 scénarios avec topologie cliquable. Tous sont validés sur l'état final des équipements, pas sur le texte tapé. |
 | **Simulation réseau** | Liens, VLAN et trunk, sous-interfaces 802.1Q, routage statique, NAT overload, ping de bout en bout. |
 | **Progression** | Tableau de bord par thème du cours, synchronisé sur le compte Discord, avec export et import JSON. |
-| **Administration** | Liste des utilisateurs et de leur progression, et journal des visites invité (IP, pays, navigateur), réservée aux comptes admin. |
+| **Administration** | Liste des utilisateurs et de leur progression, journal des visites invité (IP, pays, navigateur) et modération (expulsion, message système, bannissement d’IP), réservée aux comptes admin. |
 | **Mobile et PWA** | Mise en page téléphone, barre de touches tactiles (Tab, `?`, flèches, Ctrl+Z), installable et utilisable hors ligne. |
 
 ## Thèmes couverts

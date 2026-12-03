@@ -1,13 +1,26 @@
 import '@xterm/xterm/css/xterm.css';
 import './style.css';
-import { api, AuthError, avatarUrl, displayName, logGuestVisit, type AdminUser, type GuestVisit, type Me } from './cloud/api';
+import {
+  api,
+  AuthError,
+  avatarUrl,
+  BannedError,
+  displayName,
+  ping,
+  startGuest as openGuestSession,
+  type AdminUser,
+  type Ban,
+  type GuestVisit,
+  type Me,
+  type TargetType,
+} from './cloud/api';
 import { consumeRedirect, currentToken, loginUrl, logout } from './cloud/auth';
 import { isConfigured } from './config';
 import { Device } from './engine/device';
 import { Session } from './engine/session';
 import { Coach } from './learn/coach';
 import { Progress, type Level } from './learn/progress';
-import { renderAdminDetail, renderAdminList } from './ui/admin';
+import { renderAdminDetail, renderAdminList, type AdminActions } from './ui/admin';
 import { renderDashboard } from './ui/dashboard';
 import { ExercisesView } from './ui/exercises';
 import { createKeybar } from './ui/keybar';
@@ -156,6 +169,7 @@ function schedulePush(): void {
       await api.putProgress(progress.data);
       renderUser('ok');
     } catch (e) {
+      if (e instanceof BannedError) return endSession(BANNED_MESSAGE);
       if (e instanceof AuthError) return expireSession();
       renderUser('offline');
     }
@@ -165,6 +179,67 @@ function schedulePush(): void {
 function expireSession(): void {
   logout();
   showLogin('Ta session Discord a expiré : reconnecte-toi.');
+}
+
+/* ---------- Modération : ping, expulsion, messages système ---------- */
+
+const PING_INTERVAL = 15000;
+const FLASH_KEY = 'ios-trainer:flash';
+const BANNED_MESSAGE = 'Accès refusé : ton adresse IP a été bannie par un administrateur.';
+const KICKED_MESSAGE = 'Tu as été déconnecté par un administrateur.';
+let pingCursor: number | null = null;
+let pingTimer: number | undefined;
+
+/** Ferme la session (expulsion ou bannissement) et revient à la page de connexion avec un message. */
+function endSession(message: string): void {
+  window.clearInterval(pingTimer);
+  if (!guest) logout();
+  try {
+    sessionStorage.setItem(FLASH_KEY, message);
+  } catch {
+    /* stockage indisponible : le message ne sera pas affiché */
+  }
+  location.reload();
+}
+
+function showSystemMessage(text: string): void {
+  const ok = el('button', { class: 'btn btn-primary', text: 'OK' });
+  ok.type = 'button';
+  const dialog = el(
+    'dialog',
+    { class: 'system-message' },
+    el('h2', { text: 'Message de l’administrateur' }),
+    el('p', { text }),
+    el('div', { class: 'actions' }, ok),
+  );
+  ok.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+async function heartbeat(): Promise<void> {
+  try {
+    const r = await ping(pingCursor);
+    if (!r) return;
+    pingCursor = r.cursor;
+    for (const c of r.commands) {
+      if (c.kind === 'kick') return endSession(KICKED_MESSAGE);
+      if (c.kind === 'message' && c.text) showSystemMessage(c.text);
+    }
+  } catch (e) {
+    if (e instanceof BannedError) return endSession(BANNED_MESSAGE);
+    if (e instanceof AuthError && !guest) return expireSession();
+  }
+}
+
+function startHeartbeat(): void {
+  if (pingTimer !== undefined) return;
+  void heartbeat();
+  pingTimer = window.setInterval(() => void heartbeat(), PING_INTERVAL);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void heartbeat();
+  });
 }
 
 async function connect(): Promise<void> {
@@ -187,7 +262,9 @@ async function connect(): Promise<void> {
       await api.putProgress(progress.data);
     }
     renderUser('ok');
+    startHeartbeat();
   } catch (e) {
+    if (e instanceof BannedError) return endSession(BANNED_MESSAGE);
     if (e instanceof AuthError) return expireSession();
     renderUser('offline');
   }
@@ -197,21 +274,25 @@ async function connect(): Promise<void> {
 
 let adminUsers: AdminUser[] = [];
 let adminGuests: GuestVisit[] | null = null;
+let adminBans: Ban[] | null = null;
 
 async function loadAdmin(): Promise<void> {
   const body = $('#admin-body');
   const status = $('#admin-status');
   status.textContent = 'Chargement…';
   try {
-    const [users, guests] = await Promise.all([
+    const optional = (e: unknown) => {
+      if (e instanceof AuthError) throw e;
+      return null;
+    };
+    const [users, guests, bans] = await Promise.all([
       api.adminUsers(),
-      api.adminGuests().catch((e: unknown) => {
-        if (e instanceof AuthError) throw e;
-        return null;
-      }),
+      api.adminGuests().catch(optional),
+      api.adminBans().catch(optional),
     ]);
     adminUsers = users.users;
     adminGuests = guests?.guests ?? null;
+    adminBans = bans?.bans ?? null;
     status.textContent = `Mis à jour à ${new Date().toLocaleTimeString('fr-FR')}.`;
     showAdminList();
   } catch (e) {
@@ -221,9 +302,43 @@ async function loadAdmin(): Promise<void> {
   }
 }
 
+/** Exécute une action admin puis affiche le résultat dans la ligne d'état. */
+async function adminAction(label: string, run: () => Promise<unknown>, reload = false): Promise<void> {
+  const status = $('#admin-status');
+  try {
+    await run();
+    status.textContent = `${label} (${new Date().toLocaleTimeString('fr-FR')}).`;
+    if (reload) await loadAdmin();
+  } catch (e) {
+    if (e instanceof AuthError) return expireSession();
+    status.textContent = `Échec : ${label.toLowerCase()} impossible (serveur injoignable ou Worker pas à jour).`;
+  }
+}
+
+const adminActions: AdminActions = {
+  kick(type: TargetType, id: string | number, name: string) {
+    if (!confirm(`Expulser ${name} ? Il sera renvoyé à la page de connexion dans les 15 secondes.`)) return;
+    void adminAction(`Expulsion envoyée à ${name}`, () => api.kick(type, id));
+  },
+  message(type: TargetType, id: string | number, name: string) {
+    const text = prompt(`Message système pour ${name} :`)?.trim();
+    if (!text) return;
+    void adminAction(`Message envoyé à ${name}`, () => api.message(type, id, text));
+  },
+  ban(ip: string) {
+    const reason = prompt(`Bannir l’adresse IP ${ip} ?\nRaison (facultatif) :`);
+    if (reason === null) return;
+    void adminAction(`IP ${ip} bannie`, () => api.ban(ip, reason.trim()), true);
+  },
+  unban(ip: string) {
+    if (!confirm(`Débannir l’adresse IP ${ip} ?`)) return;
+    void adminAction(`IP ${ip} débannie`, () => api.unban(ip), true);
+  },
+};
+
 function showAdminList(): void {
-  renderAdminList($('#admin-body'), adminUsers, adminGuests, (u) =>
-    renderAdminDetail($('#admin-body'), u, () => showAdminList()),
+  renderAdminList($('#admin-body'), adminUsers, adminGuests, adminBans, adminActions, (u) =>
+    renderAdminDetail($('#admin-body'), u, adminBans, adminActions, () => showAdminList()),
   );
 }
 
@@ -246,10 +361,18 @@ function showLogin(message = ''): void {
   });
 }
 
-function startGuest(): void {
-  void logGuestVisit();
+async function startGuest(): Promise<void> {
+  const button = $<HTMLButtonElement>('#guest-button');
+  button.disabled = true;
+  const result = await openGuestSession();
+  button.disabled = false;
+  if (result === 'banned') {
+    $('#login-message').textContent = BANNED_MESSAGE;
+    return;
+  }
   startApp(true);
   renderUser('guest');
+  startHeartbeat();
 }
 
 function startApp(asGuest = false): void {
@@ -329,15 +452,22 @@ function startApp(asGuest = false): void {
 }
 
 function boot(): void {
-  $('#guest-button').addEventListener('click', startGuest);
+  $('#guest-button').addEventListener('click', () => void startGuest());
   const redirect = consumeRedirect();
+  let flash = '';
+  try {
+    flash = sessionStorage.getItem(FLASH_KEY) ?? '';
+    sessionStorage.removeItem(FLASH_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
   if (!isConfigured() && import.meta.env.DEV) {
     startApp();
     renderUser('local');
     return;
   }
   if (!currentToken()) {
-    showLogin(redirect === 'denied' ? 'Connexion annulée ou refusée par Discord.' : '');
+    showLogin(flash || (redirect === 'denied' ? 'Connexion annulée ou refusée par Discord.' : ''));
     return;
   }
   startApp();
