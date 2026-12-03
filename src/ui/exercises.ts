@@ -2,10 +2,11 @@ import { THEMES } from '../engine/data';
 import { parseIp } from '../engine/ip';
 import { flashResult, objectiveStates } from '../exercises/checks';
 import { EXERCISES, TYPE_INFO } from '../exercises/data';
+import { examScore, formatTime } from '../exercises/score';
 import type { Exercise, ExerciseType } from '../exercises/types';
 import { buildWorld, correctionLines, type World } from '../exercises/world';
 import type { Coach } from '../learn/coach';
-import type { Progress } from '../learn/progress';
+import type { ExamMode, Progress } from '../learn/progress';
 import { createKeybar } from './keybar';
 import { renderMarkdown } from './markdown';
 import { el } from './panel';
@@ -26,6 +27,10 @@ interface Run {
   done: boolean;
   states: boolean[];
   feedback: string;
+  mode: ExamMode;
+  startedAt: number;
+  timeMs: number;
+  score: number;
   dom: {
     topology: HTMLElement | null;
     tabs: HTMLElement;
@@ -37,6 +42,7 @@ interface Run {
 export class ExercisesView {
   private run: Run | null = null;
   private theme = '';
+  private timer: number | null = null;
 
   constructor(
     private readonly listEl: HTMLElement,
@@ -76,15 +82,17 @@ export class ExercisesView {
       const ul = el('ul', { class: 'ex-items' });
       for (const e of items) {
         const status = this.progress.exerciseStatus(e.id);
+        const best = this.progress.bestScore(e.id);
         const b = el(
           'button',
           { class: `ex-item${this.run?.ex.id === e.id ? ' active' : ''}` },
           el('span', { class: `ex-dot ex-dot-${status}` }),
           el('span', { class: 'ex-item-title', text: e.titre }),
+          ...(best === undefined ? [] : [el('span', { class: 'ex-item-best', text: `${best}/100` })]),
           el('span', { class: 'ex-item-page', text: e.source }),
         );
         b.type = 'button';
-        b.title = `${themeTitle(e.theme)} · ${status === 'reussi' ? 'réussi' : status === 'echoue' ? 'à refaire' : 'jamais fait'}`;
+        b.title = `${themeTitle(e.theme)} · ${status === 'reussi' ? 'réussi' : status === 'echoue' ? 'à refaire' : 'jamais fait'}${best === undefined ? '' : ` · meilleur score ${best}/100`}`;
         b.addEventListener('click', () => this.open(e));
         ul.append(el('li', {}, b));
       }
@@ -157,6 +165,7 @@ export class ExercisesView {
     );
     const head = el('header', { class: 'ex-head' }, chips, el('h2', { text: ex.titre }), renderMarkdown(ex.consigne, 'consigne'));
     if (ex.horsCours) head.append(renderMarkdown(ex.horsCours, 'note'));
+    if (ex.type !== 'flash') head.append(this.modeSwitch(ex));
 
     const topology = ex.type === 'scenario' ? el('div', { class: 'topology-host' }) : null;
     const tabs = el('div', { class: 'pt-tabs' });
@@ -177,6 +186,7 @@ export class ExercisesView {
     const main = el('div', { class: 'ex-main' }, ...(topology ? [topology] : []), windowEl);
     this.workEl.replaceChildren(head, el('div', { class: 'ex-grid' }, main, side));
 
+    this.stopTimer();
     for (const t of this.run?.terms.values() ?? []) t.term.dispose();
     this.run = {
       ex,
@@ -188,8 +198,13 @@ export class ExercisesView {
       done: false,
       states: objectiveStates(world),
       feedback: '',
+      mode: this.progress.examMode,
+      startedAt: Date.now(),
+      timeMs: 0,
+      score: 0,
       dom: { topology, tabs, host, side },
     };
+    if (ex.type !== 'flash' && this.run.mode === 'libre') this.startTimer();
 
     if (cli.length > 1) {
       for (const s of cli) {
@@ -204,6 +219,44 @@ export class ExercisesView {
     this.renderSide();
     this.renderList();
     this.onOpen();
+  }
+
+  private modeSwitch(ex: Exercise): HTMLElement {
+    const current = this.progress.examMode;
+    const box = el('div', { class: 'mode-switch' });
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', 'Mode d’examen');
+    const modes: [ExamMode, string, string][] = [
+      ['plan', 'Avec plan', 'Les objectifs sont affichés et cochés en direct.'],
+      ['libre', 'Sans plan', 'Seule la consigne est visible ; tu rends ta copie et tu es noté sur 100.'],
+    ];
+    for (const [mode, label, hint] of modes) {
+      const b = el('button', { class: `btn${mode === current ? ' btn-primary' : ''}`, text: label });
+      b.type = 'button';
+      b.title = hint;
+      b.setAttribute('aria-pressed', String(mode === current));
+      b.addEventListener('click', () => {
+        if (mode === this.progress.examMode) return;
+        this.progress.examMode = mode;
+        this.open(ex);
+      });
+      box.append(b);
+    }
+    return box;
+  }
+
+  private startTimer(): void {
+    this.timer = window.setInterval(() => {
+      const r = this.run;
+      const out = r?.dom.side.querySelector('.timer');
+      if (!r || r.done || !out?.isConnected) return;
+      out.textContent = formatTime(Date.now() - r.startedAt);
+    }, 1000);
+  }
+
+  private stopTimer(): void {
+    if (this.timer !== null) window.clearInterval(this.timer);
+    this.timer = null;
   }
 
   private select(id: string): void {
@@ -268,13 +321,24 @@ export class ExercisesView {
         r.world.network?.ping(o.check.from, parseIp(o.check.to)!);
       }
     });
+    if (r.mode === 'libre') return;
     if (!r.done && r.states.every(Boolean)) this.finish(true);
     else this.renderSide();
   }
 
-  private finish(success: boolean): void {
+  private finish(success: boolean, abandon = false): void {
     const r = this.run!;
-    if (!r.done) this.progress.recordExercise(r.ex.id, success);
+    if (!r.done) {
+      r.timeMs = Date.now() - r.startedAt;
+      if (r.ex.type === 'flash') {
+        this.progress.recordExercise(r.ex.id, success);
+      } else {
+        r.states = objectiveStates(r.world);
+        r.score = abandon && r.mode === 'libre' ? 0 : success ? 100 : examScore(r.states);
+        this.progress.recordExam(r.ex.id, { score: r.score, mode: r.mode, timeMs: r.timeMs });
+      }
+    }
+    this.stopTimer();
     r.done = true;
     r.feedback = '';
     this.renderSide(success);
@@ -299,6 +363,14 @@ export class ExercisesView {
       );
       if (r.feedback) card.append(el('p', { class: 'feedback', text: r.feedback }));
       blocks.push(card);
+    } else if (r.mode === 'libre' && !r.done) {
+      const card = el(
+        'section',
+        { class: 'card' },
+        el('header', { class: 'card-head' }, el('h3', { text: 'Sans plan' }), el('span', { class: 'count timer', text: formatTime(Date.now() - r.startedAt) })),
+        el('p', { class: 'muted small', text: 'Seule la consigne est donnée. Configure les équipements, puis rends ta copie : tu seras noté sur 100.' }),
+      );
+      blocks.push(card);
     } else {
       const list = el('ul', { class: 'objectives' });
       (r.ex.objectifs ?? []).forEach((o, i) => {
@@ -312,7 +384,10 @@ export class ExercisesView {
           'section',
           { class: 'card' },
           el('header', { class: 'card-head' }, el('h3', { text: 'Objectifs' }), el('span', { class: 'count', text: `${done}/${r.states.length}` })),
-          el('p', { class: 'muted small', text: 'Vérifiés sur l’état des équipements après chaque commande.' }),
+          el('p', {
+            class: 'muted small',
+            text: r.mode === 'libre' ? 'État des équipements à la remise de ta copie.' : 'Vérifiés sur l’état des équipements après chaque commande.',
+          }),
           list,
         ),
       );
@@ -324,9 +399,15 @@ export class ExercisesView {
     restart.addEventListener('click', () => this.open(r.ex));
     actions.append(restart);
     if (!r.done) {
+      if (r.ex.type !== 'flash' && r.mode === 'libre') {
+        const submit = el('button', { class: 'btn btn-primary', text: 'Rendre ma copie' });
+        submit.type = 'button';
+        submit.addEventListener('click', () => this.finish(examScore(objectiveStates(r.world)) === 100));
+        actions.append(submit);
+      }
       const reveal = el('button', { class: 'btn btn-ghost', text: 'Voir la solution' });
       reveal.type = 'button';
-      reveal.addEventListener('click', () => this.finish(false));
+      reveal.addEventListener('click', () => this.finish(false, true));
       actions.append(reveal);
     } else {
       const next = el('button', { class: 'btn btn-primary', text: 'Exercice suivant' });
@@ -343,6 +424,9 @@ export class ExercisesView {
         { class: `card result ${ok ? 'result-ok' : 'result-ko'}` },
         el('h3', { text: ok ? 'Réussi' : 'Correction' }),
       );
+      if (r.ex.type !== 'flash') {
+        res.append(el('p', { class: 'score', text: `${r.score}/100` }), el('p', { class: 'muted small', text: `Temps : ${formatTime(r.timeMs)}` }));
+      }
       for (const [dev, lines] of Object.entries(correctionLines(r.ex))) {
         const shown = r.ex.type === 'flash' ? lines.slice(0, 1) : lines.filter((l) => l !== '');
         if (Object.keys(correctionLines(r.ex)).length > 1) res.append(el('p', { class: 'small strong', text: dev }));

@@ -13,10 +13,22 @@ export interface CmdProgress {
 
 export type ExerciseStatus = 'nouveau' | 'reussi' | 'echoue';
 
+export type ExamMode = 'plan' | 'libre';
+
 export interface ExerciseRecord {
   status: 'reussi' | 'echoue';
   attempts: number;
   at: number;
+  best?: number;
+  bestMode?: ExamMode;
+  bestTime?: number;
+  lastScore?: number;
+}
+
+export interface ExamResult {
+  score: number;
+  mode: ExamMode;
+  timeMs: number;
 }
 
 export interface ProgressData {
@@ -24,6 +36,7 @@ export interface ProgressData {
   level: Level;
   commands: Record<string, CmdProgress>;
   exercises?: Record<string, ExerciseRecord>;
+  examMode?: ExamMode;
 }
 
 const MIN = 60_000;
@@ -180,14 +193,48 @@ export class Progress {
 
   /** Une réussite reste acquise : un échec ultérieur n'efface pas l'exercice déjà réussi. */
   recordExercise(id: string, success: boolean): void {
+    this.updateExercise(id, success);
+    this.save();
+  }
+
+  /** Enregistre une tentative notée ; le meilleur score n'est remplacé que s'il est battu (à égalité, temps plus court). */
+  recordExam(id: string, result: ExamResult): void {
+    const rec = this.updateExercise(id, result.score >= 100);
+    rec.lastScore = result.score;
+    const beaten =
+      rec.best === undefined ||
+      result.score > rec.best ||
+      (result.score === rec.best && result.timeMs < (rec.bestTime ?? Infinity));
+    if (beaten) {
+      rec.best = result.score;
+      rec.bestMode = result.mode;
+      rec.bestTime = result.timeMs;
+    }
+    this.save();
+  }
+
+  bestScore(id: string): number | undefined {
+    return this.data.exercises?.[id]?.best;
+  }
+
+  get examMode(): ExamMode {
+    return this.data.examMode === 'libre' ? 'libre' : 'plan';
+  }
+
+  set examMode(mode: ExamMode) {
+    this.data.examMode = mode;
+    this.save();
+  }
+
+  private updateExercise(id: string, success: boolean): ExerciseRecord {
     const all = (this.data.exercises ??= {});
     const prev = all[id];
-    all[id] = {
+    return (all[id] = {
+      ...prev,
       status: success || prev?.status === 'reussi' ? 'reussi' : 'echoue',
       attempts: (prev?.attempts ?? 0) + 1,
       at: this.now(),
-    };
-    this.save();
+    });
   }
 
   exportJson(): string {

@@ -82,6 +82,14 @@ Les types de vérification disponibles sont `hostname`, `ifaceIp`, `ifaceUp`, `e
 - **Maîtrise** : la boîte monte d'un cran seulement si la réussite est sans aide et que la date de révision est passée. Les délais sont de 30 s, 5 min, 1 j, 3 j, 7 j puis 21 j. À partir de la boîte 3, l'aide est masquée pour la commande.
 - **Erreur** : une erreur qui vise au plus 3 commandes fait redescendre chacune sous le seuil de maîtrise, et son aide revient.
 
+### Modes d'examen des exercices
+Les exercices à objectifs (tous sauf `flash`) se font en deux modes, choisis dans l'en-tête de l'exercice. Le dernier choix est mémorisé (`examMode` dans la progression) et changer de mode relance l'exercice.
+
+- **Avec plan** : les objectifs sont affichés et cochés en direct, l'exercice s'arrête dès qu'ils sont tous atteints (score 100). « Voir la solution » donne la proportion d'objectifs atteints à ce moment.
+- **Sans plan** : seule la consigne est visible, avec un chrono. Les objectifs ne sont ni affichés ni cochés et rien ne se termine seul ; ils sont tout de même évalués en interne après chaque commande (envoi réel des pings pour la table NAT). « Rendre ma copie » calcule le score `round(100 × atteints / total)` (réussi à 100) et affiche le temps, les objectifs avec ✓/✗ et la correction. « Voir la solution » vaut abandon (score 0).
+
+`ExerciseRecord` reçoit des champs optionnels : `best` (meilleur score, 0-100), `bestMode` (`plan` ou `libre`), `bestTime` (ms, temps du meilleur score) et `lastScore`. `Progress.recordExam` ne remplace le meilleur score que s'il est battu (à égalité, temps plus court). Le calcul du score et le formatage du chrono sont dans `src/exercises/score.ts`.
+
 ## 5. Déploiement
 
 ### Site (GitHub Pages)

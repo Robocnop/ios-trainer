@@ -632,7 +632,7 @@ pre {
 
 .ex-item {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -1867,4 +1867,25 @@ tr.clickable:focus-visible {
 .btn-guest:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+.mode-switch {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ex-item-best {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.score {
+  font-size: 1.6rem;
+  font-weight: 700;
 }
