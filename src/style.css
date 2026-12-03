@@ -1535,3 +1535,29 @@ tr.clickable:focus-visible {
     font-size: 1.1rem;
   }
 }
+
+.site-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 4px 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.site-meta:hover,
+.site-meta:focus-within {
+  opacity: 1;
+}
+
+.site-meta a {
+  color: inherit;
+}
+
+.site-meta-login {
+  align-items: center;
+  padding-top: 12px;
+}
