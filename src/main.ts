@@ -20,7 +20,7 @@ import { isConfigured } from './config';
 import { Device } from './engine/device';
 import { Session } from './engine/session';
 import { Coach } from './learn/coach';
-import { expiringStore, Progress, STORAGE_KEY, type Level } from './learn/progress';
+import { expiringStore, Progress, shouldAskApm, STORAGE_KEY, type Level } from './learn/progress';
 import { renderAdminDetail, renderAdminList, type AdminActions } from './ui/admin';
 import { renderDashboard } from './ui/dashboard';
 import { ExamView } from './ui/exam';
@@ -181,15 +181,22 @@ function renderUser(state: SyncState): void {
   if (state === 'guest' && guestExpiry) {
     status.title = `Effacée le ${new Date(guestExpiry).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`;
   }
+  const apm = el('label', { class: 'apm-toggle' });
+  const apmBox = el('input');
+  apmBox.type = 'checkbox';
+  apmBox.checked = progress.showCourseRefs;
+  apmBox.addEventListener('change', () => (progress.apm = apmBox.checked));
+  apm.append(apmBox, ' Je fais partie de l’APM');
+  apm.title = 'Affiche les pages du cours PDF dans les exercices et les commandes';
   if (state === 'guest') {
     const login = el('button', { class: 'link', text: 'Se connecter avec Discord' });
     login.type = 'button';
     login.addEventListener('click', () => location.reload());
-    chip.replaceChildren(status, login);
+    chip.replaceChildren(status, apm, login);
     return;
   }
   if (!me) {
-    chip.replaceChildren(status);
+    chip.replaceChildren(status, apm);
     return;
   }
   const img = el('img', { class: 'avatar' });
@@ -207,6 +214,7 @@ function renderUser(state: SyncState): void {
   });
   chip.replaceChildren(
     el('div', { class: 'identity' }, img, el('div', {}, el('strong', { text: displayName(me) }), status)),
+    apm,
     out,
   );
 }
@@ -273,6 +281,32 @@ function showSystemMessage(text: string): void {
   dialog.addEventListener('close', () => dialog.remove());
   document.body.append(dialog);
   dialog.showModal();
+}
+
+/** Demande une seule fois si la personne fait partie de l'APM ; Échap la repousse à la prochaine connexion. */
+function askApm(): void {
+  const yes = el('button', { class: 'btn btn-primary', text: 'Oui, je suis à l’APM' });
+  const no = el('button', { class: 'btn', text: 'Non' });
+  yes.type = no.type = 'button';
+  const dialog = el(
+    'dialog',
+    { class: 'system-message' },
+    el('h2', { text: 'Fais-tu partie de l’APM ?' }),
+    el('p', { text: 'Si oui, les exercices indiquent la page du cours PDF où trouver chaque notion. Tu pourras changer ce choix plus tard.' }),
+    el('div', { class: 'actions' }, no, yes),
+  );
+  dialog.setAttribute('aria-labelledby', 'apm-title');
+  dialog.querySelector('h2')!.id = 'apm-title';
+  const answer = (value: boolean) => {
+    progress.apm = value;
+    dialog.close();
+  };
+  yes.addEventListener('click', () => answer(true));
+  no.addEventListener('click', () => answer(false));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+  yes.focus();
 }
 
 async function heartbeat(): Promise<void> {
@@ -351,6 +385,7 @@ async function connect(): Promise<void> {
     if (merged) guestStore()?.removeItem(STORAGE_KEY);
     renderUser(merged ? 'merged' : 'ok');
     startHeartbeat();
+    if (shouldAskApm(progress.data, guest)) askApm();
   } catch (e) {
     if (e instanceof BannedError) return endSession(BANNED_MESSAGE);
     if (e instanceof AuthError) return expireSession();
@@ -529,7 +564,15 @@ function startApp(asGuest = false): void {
   $('#leaderboard-refresh').addEventListener('click', () => void loadLeaderboard());
   $('#admin-refresh').addEventListener('click', () => void loadAdmin());
 
+  let shownRefs = progress.showCourseRefs;
   progress.onChange(() => {
+    if (progress.showCourseRefs !== shownRefs) {
+      shownRefs = progress.showCourseRefs;
+      exercises?.refreshCourseRefs();
+      refreshPanel();
+      const box = document.querySelector<HTMLInputElement>('.apm-toggle input');
+      if (box) box.checked = shownRefs;
+    }
     if (view === 'progress') renderDashboard(dashboard, progress);
     if (guest && guestExpiry === null) {
       guestExpiry = Date.now() + GUEST_TTL;

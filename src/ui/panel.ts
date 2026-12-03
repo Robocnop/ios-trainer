@@ -21,6 +21,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** Étiquette de source d'une commande : « hors cours » pour tous, la page du PDF seulement pour l'APM. */
+export function courseRef(show: boolean, horsCours: boolean, source: string | null): HTMLElement[] {
+  if (horsCours) return [el('span', { text: 'hors cours' })];
+  return show && source ? [el('span', { text: `PDF ${source}` })] : [];
+}
+
 export function statusChip(status: Status): HTMLElement {
   return el('span', { class: `chip chip-${status}`, text: STATUS_LABEL[status] });
 }
@@ -67,7 +73,7 @@ export function renderPanel(root: HTMLElement, coach: Coach, session: Session, l
         { class: 'meta' },
         statusChip(coach.progress.status(s.cmd.id)),
         el('span', { text: `maîtrise ${Math.min(p?.box ?? 0, MASTERED_BOX)}/${MASTERED_BOX}` }),
-        el('span', { text: s.cmd.horsCours ? 'hors cours' : `PDF ${s.cmd.source}` }),
+        ...courseRef(coach.progress.showCourseRefs, s.cmd.horsCours, s.cmd.source),
       );
       list.append(
         el(

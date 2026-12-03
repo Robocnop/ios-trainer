@@ -192,3 +192,12 @@ Formats reproduits (tests dans `tests/session.test.ts`, section « fidélité Pa
 - Les voyants de la topologie sont verts ou rouges ; l'orange d'un port de switch fraîchement activé (phase de spanning-tree) n'est pas simulé.
 - Le hash `enable secret` est factice, et le nombre d'octets de `show running-config` suit le texte généré, pas celui d'un vrai IOS.
 - Le délai `.!!!!` du premier ping est reproduit, mais pas les temps aller-retour réels.
+
+## 9. Mentions de pages du PDF (APM)
+
+Le cours PDF n'est distribué qu'aux membres de l'APM. Le champ optionnel `apm` de `ProgressData` (synchronisé avec le reste via `PUT /progress`, format v1 inchangé) décide de l'affichage : `Progress.showCourseRefs` n'est vrai que si `apm === true`. Les invités n'ont jamais la question et gardent les mentions masquées.
+
+- La question (`askApm` dans `src/main.ts`) n'apparaît qu'une fois la progression du compte récupérée et synchronisée, quand `shouldAskApm` est vrai (`apm` indéfini). Elle sert aussi aux comptes existants à leur prochaine connexion. Échap la repousse à la connexion suivante.
+- Le choix se modifie à tout moment avec la case « Je fais partie de l'APM » de la pastille utilisateur ; les vues se mettent à jour immédiatement.
+- La fusion invité vers compte (`Progress.merge`) ignore `apm` : le choix du compte prime.
+- Masqué hors APM : pages dans la liste et l'en-tête des exercices, « Source : PDF » de la correction, étiquette du panneau d'aide, colonne « Source » et pages par thème de la vue Progression. « hors cours » et le lien « Cours : chapal.be » restent visibles. Les champs `source` des JSON ne sont pas modifiés.

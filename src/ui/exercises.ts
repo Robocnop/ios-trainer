@@ -55,6 +55,18 @@ export class ExercisesView {
     this.renderEmpty();
   }
 
+  private courseRef<T extends HTMLElement>(node: T): T {
+    node.classList.add('course-ref');
+    node.hidden = !this.progress.showCourseRefs;
+    return node;
+  }
+
+  /** Applique le réglage APM à la liste et à l'exercice ouvert. */
+  refreshCourseRefs(): void {
+    this.renderList();
+    for (const n of this.workEl.querySelectorAll<HTMLElement>('.course-ref')) n.hidden = !this.progress.showCourseRefs;
+  }
+
   private visible(): Exercise[] {
     return EXERCISES.filter((e) => !this.theme || e.theme === this.theme);
   }
@@ -89,7 +101,7 @@ export class ExercisesView {
           el('span', { class: `ex-dot ex-dot-${status}` }),
           el('span', { class: 'ex-item-title', text: e.titre }),
           ...(best === undefined ? [] : [el('span', { class: 'ex-item-best', text: `${best}/100` })]),
-          el('span', { class: 'ex-item-page', text: e.source }),
+          ...(this.progress.showCourseRefs ? [el('span', { class: 'ex-item-page', text: e.source })] : []),
         );
         b.type = 'button';
         b.title = `${themeTitle(e.theme)} · ${status === 'reussi' ? 'réussi' : status === 'echoue' ? 'à refaire' : 'jamais fait'}${best === undefined ? '' : ` · meilleur score ${best}/100`}`;
@@ -161,7 +173,7 @@ export class ExercisesView {
       { class: 'chips' },
       el('span', { class: `tag tag-${ex.type}`, text: TYPE_INFO[ex.type].label }),
       el('span', { class: 'tag', text: themeTitle(ex.theme) }),
-      el('span', { class: 'tag tag-source', text: `PDF ${ex.source}` }),
+      this.courseRef(el('span', { class: 'tag tag-source', text: `PDF ${ex.source}` })),
     );
     const head = el('header', { class: 'ex-head' }, chips, el('h2', { text: ex.titre }), renderMarkdown(ex.consigne, 'consigne'));
     if (ex.horsCours) head.append(renderMarkdown(ex.horsCours, 'note'));
@@ -432,7 +444,7 @@ export class ExercisesView {
         if (Object.keys(correctionLines(r.ex)).length > 1) res.append(el('p', { class: 'small strong', text: dev }));
         res.append(el('pre', { class: 'solution', text: shown.join('\n') }));
       }
-      res.append(el('p', { text: r.ex.explication }), el('p', { class: 'muted small', text: `Source : PDF ${r.ex.source}` }));
+      res.append(el('p', { text: r.ex.explication }), this.courseRef(el('p', { class: 'muted small', text: `Source : PDF ${r.ex.source}` })));
       blocks.push(res);
     }
     r.dom.side.replaceChildren(...blocks);
