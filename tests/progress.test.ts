@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { Device } from '../src/engine/device';
 import { Session } from '../src/engine/session';
 import { Coach } from '../src/learn/coach';
-import { INTERVALS, MASTERED_BOX, Progress, STORAGE_KEY } from '../src/learn/progress';
+import { expiringStore, INTERVALS, MASTERED_BOX, Progress, STORAGE_KEY } from '../src/learn/progress';
 
 function memoryStore() {
   const m = new Map<string, string>();
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m };
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+    m,
+  };
 }
 
 function clock(start = 1_000_000) {
@@ -70,6 +75,46 @@ describe('maîtrise par commande (Leitner)', () => {
     other.importJson(p.exportJson());
     expect(other.level).toBe('examen');
     expect(() => other.importJson('{"version":2}')).toThrow();
+  });
+
+  it('la progression invité est gardée 24 h puis oubliée, sans toucher celle du compte', () => {
+    const base = memoryStore();
+    let t = 1_000_000;
+    const now = () => t;
+    const DAY = 24 * 3600 * 1000;
+    const guestStore = () => expiringStore(base, 'guest:', DAY, now);
+    const p = new Progress(guestStore(), now);
+    p.recordSuccess('enable', false);
+    expect(base.m.has(STORAGE_KEY)).toBe(false);
+    t += DAY / 2;
+    p.recordSuccess('enable', false);
+    expect(guestStore().expiresAt(STORAGE_KEY)).toBe(1_000_000 + DAY);
+    expect(new Progress(guestStore(), now).get('enable')!.ok).toBe(2);
+    t = 1_000_000 + DAY;
+    expect(new Progress(guestStore(), now).get('enable')).toBeUndefined();
+    expect(base.m.size).toBe(0);
+  });
+
+  it('fusionne la progression invité dans celle du compte', () => {
+    const c = clock();
+    const account = new Progress(null, c.now);
+    account.level = 'examen';
+    account.recordSuccess('enable', false);
+    account.recordExercise('f-enable', true);
+    account.recordExercise('t-nat', false);
+    const guestP = new Progress(null, c.now);
+    guestP.recordSuccess('enable', false);
+    guestP.recordSuccess('ip-route', true);
+    guestP.recordExercise('f-enable', false);
+    guestP.recordExercise('t-nat', true);
+    account.merge(guestP.data);
+    expect(account.level).toBe('examen');
+    expect(account.get('enable')!.ok).toBe(2);
+    expect(account.get('ip-route')!.helped).toBe(1);
+    expect(account.exerciseStatus('f-enable')).toBe('reussi');
+    expect(account.exerciseStatus('t-nat')).toBe('reussi');
+    expect(account.data.exercises!['t-nat'].attempts).toBe(2);
+    expect(() => account.merge({ version: 2 })).toThrow();
   });
 
   it('un stockage corrompu repart de zéro sans planter', () => {

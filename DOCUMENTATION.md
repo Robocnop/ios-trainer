@@ -32,7 +32,7 @@ saisie ──► terminal.ts ──► session.ts ──► parser.ts (abréviat
 | `src/learn/progress.ts` | Maîtrise par commande (boîtes de Leitner) et résultats des exercices, stockés dans le localStorage puis synchronisés. |
 | `src/learn/coach.ts` | Règles des niveaux d'aide : Tab, `?`, suggestion grise, aide masquée pour une commande maîtrisée. |
 | `src/cloud/` | Connexion Discord (flux implicite) et client de l'API. |
-| `worker/worker.js` | API Cloudflare (D1) : `/me`, `/progress`, `/admin/users`. |
+| `worker/worker.js` | API Cloudflare (D1) : `/me`, `/progress`, `/guest`, `/ping`, `/admin/users`, `/admin/guests`, `/admin/bans`, `/admin/commands`. |
 
 ## 2. Ajouter une commande
 
@@ -103,6 +103,18 @@ VITE_API_URL=https://ios-trainer-api.robocnop.workers.dev
   ```
 - Pour (re)créer les tables : `npx wrangler d1 execute ios-trainer --remote --file=schema.sql`.
 - Le Worker ne stocke aucun secret. Il vérifie chaque jeton Discord auprès de `discord.com/api/users/@me` et garde le résultat en cache 10 minutes, sous forme d'empreinte SHA-256.
+
+### Accès invité
+- Le bouton « Continuer en invité » ouvre l'app sans compte. La progression reste en mémoire et disparaît au rechargement : rien n'est écrit dans le navigateur ni sur le serveur.
+- À chaque entrée en invité, le site appelle `POST /guest` (sans jeton). Le Worker enregistre l'IP (`cf-connecting-ip`), le pays, le navigateur et l'heure dans la table `guests`. Seules les origines de `ALLOWED_ORIGINS` sont acceptées.
+- Les visites de plus de 90 jours sont supprimées automatiquement. L'onglet Administration affiche les 500 plus récentes (`GET /admin/guests`, réservé aux admins).
+
+### Modération
+- Chaque onglet ouvert (invité ou compte Discord) appelle `POST /ping` toutes les 15 secondes : l'invité avec l'en-tête `x-guest-id` reçu de `/guest`, le compte avec son jeton. Le serveur met à jour la présence et renvoie les ordres en attente. Un visiteur est affiché « En ligne » s'il a pingué depuis moins de 45 secondes.
+- **Expulser** et **Message** ajoutent un ordre dans la table `commands` (`POST /admin/commands`). Il est livré au prochain ping, donc en 15 secondes au plus, à tous les onglets ouverts de la cible. Un onglet ne reçoit que les ordres créés après son ouverture. Les ordres de plus de 24 heures sont supprimés.
+- Une personne expulsée revient à la page de connexion ; un compte Discord est déconnecté mais peut se reconnecter.
+- **Bannir l'IP** ajoute l'adresse dans la table `bans` (`/admin/bans`, GET, POST, DELETE). Une IP bannie ne peut plus entrer en invité ni utiliser un compte Discord ; les onglets déjà ouverts sont fermés au ping suivant. Les comptes admin ne sont jamais bloqués, pour ne pas pouvoir s'enfermer dehors. Un bannissement d'IP se contourne avec un VPN ou une autre connexion.
+- Pour une base créée avant cette version, il faut appliquer une fois `worker/migrations/002-moderation.sql` **avant** de déployer le Worker.
 
 ### Administrateurs
 Les ID Discord des admins sont dans `ADMIN_IDS` (`worker/wrangler.toml`), séparés par des virgules. Le compte admin actuel est `564871522750300160`. Il faut redéployer le Worker après une modification. La vérification est faite côté serveur : masquer l'onglet ne suffirait pas à protéger les données.
