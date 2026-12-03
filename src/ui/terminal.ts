@@ -10,6 +10,7 @@ const TRAINER_NOTE = '% [IOS Trainer]';
 export class CliTerminal {
   readonly term: Terminal;
   private readonly fitAddon = new FitAddon();
+  private readonly resizeObserver: ResizeObserver;
   private buf = '';
   private cur = 0;
   private at = 0;
@@ -39,9 +40,15 @@ export class CliTerminal {
     this.term.loadAddon(this.fitAddon);
     this.term.open(container);
     this.fit();
-    new ResizeObserver(() => this.fit()).observe(container);
+    this.resizeObserver = new ResizeObserver(() => this.fit());
+    this.resizeObserver.observe(container);
     this.term.onData((data) => this.onData(data));
     this.output(session.booted ? [] : session.bootBanner(), () => this.showPrompt());
+  }
+
+  dispose(): void {
+    this.resizeObserver.disconnect();
+    this.term.dispose();
   }
 
   fit(): void {

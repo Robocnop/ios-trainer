@@ -66,6 +66,12 @@ export function randomSeed(): number {
   return 1 + Math.floor(Math.random() * 999_999);
 }
 
+/** Numéro de sujet saisi : partie entière comprise entre 1 et 2^32 - 1, sinon tirage au hasard (vide, négatif, infini, texte…). */
+export function parseSeed(raw: string): number {
+  const n = Math.floor(Number(raw.trim() === '' ? NaN : raw));
+  return n >= 1 && n <= 0xffffffff ? n : randomSeed();
+}
+
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {

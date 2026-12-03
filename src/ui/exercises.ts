@@ -187,7 +187,7 @@ export class ExercisesView {
     this.workEl.replaceChildren(head, el('div', { class: 'ex-grid' }, main, side));
 
     this.stopTimer();
-    for (const t of this.run?.terms.values() ?? []) t.term.dispose();
+    for (const t of this.run?.terms.values() ?? []) t.dispose();
     this.run = {
       ex,
       world,

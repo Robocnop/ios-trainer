@@ -1,4 +1,4 @@
-import { EXAM_TOPICS, generateExam, randomSeed, type ExamSubject, type TopicId } from '../exam/generator';
+import { EXAM_TOPICS, generateExam, parseSeed, randomSeed, type ExamSubject, type TopicId } from '../exam/generator';
 import { gradeExam, type CompetenceResult } from '../exam/grade';
 import { generateResultExam, gradeResult, RESULT_TOPICS, resultScore, type RequirementResult, type ResultSubject, type Solution } from '../exam/result';
 import { formatTime } from '../exercises/score';
@@ -144,6 +144,7 @@ export class ExamView {
       b.type = 'button';
       b.title = hint;
       b.setAttribute('aria-selected', String(kind === this.kind));
+      b.setAttribute('aria-pressed', String(kind === this.kind));
       b.addEventListener('click', () => kind !== this.kind && this.setKind(kind));
       kindSwitch.append(b);
     }
@@ -176,8 +177,7 @@ export class ExamView {
     seedInput.placeholder = 'au hasard';
     seedInput.setAttribute('aria-label', 'Numéro de sujet');
     start.addEventListener('click', () => {
-      const seed = Math.floor(Number(seedInput.value));
-      this.start(seed >= 1 ? seed : randomSeed());
+      this.start(parseSeed(seedInput.value));
     });
 
     const rules = result
@@ -363,7 +363,7 @@ export class ExamView {
 
   private stop(): void {
     window.clearInterval(this.timer);
-    for (const t of this.run?.terms.values() ?? []) t.term.dispose();
+    for (const t of this.run?.terms.values() ?? []) t.dispose();
     this.run = null;
   }
 

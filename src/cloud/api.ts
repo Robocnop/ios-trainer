@@ -154,7 +154,12 @@ export async function ping(since: number | null): Promise<PingResult | null> {
 const cdnSize = (size: number): number => Math.min(4096, Math.max(16, 2 ** Math.ceil(Math.log2(Math.max(1, size)))));
 
 export function defaultAvatarUrl(id: string): string {
-  const index = Number((BigInt(id) >> 22n) % 6n);
+  let index = 0;
+  try {
+    index = Number((BigInt(id) >> 22n) % 6n);
+  } catch {
+    /* identifiant non numérique (donnée corrompue) : avatar par défaut n° 0 */
+  }
   return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
 }
 
