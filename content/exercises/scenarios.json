@@ -5,7 +5,7 @@
     "titre": "Deux sites reliés par des routes statiques",
     "theme": "routage-statique",
     "source": "p. 2-4",
-    "consigne": "PC1 (192.168.1.10) est derrière R1, PC2 (192.168.2.10) derrière R2. Les routeurs sont reliés par 10.0.0.0/30 (R1 = .1, R2 = .2). Adresse les interfaces, active-les et ajoute les routes statiques pour que PC1 et PC2 communiquent. Clique sur un routeur pour ouvrir sa CLI.",
+    "consigne": "**Topologie**\n\n- **PC1** (`192.168.1.10`) derrière **R1**\n- **PC2** (`192.168.2.10`) derrière **R2**\n- liaison R1 ↔ R2 : `10.0.0.0/30` (R1 = `.1`, R2 = `.2`)\n\n**À faire** : adresse les interfaces, active-les et ajoute les routes statiques pour que PC1 et PC2 communiquent.\n\nClique sur un routeur pour ouvrir sa CLI.",
     "devices": [
       { "id": "PC1", "kind": "pc", "x": 90, "y": 170, "ip": "192.168.1.10", "mask": "255.255.255.0", "gateway": "192.168.1.1" },
       { "id": "R1", "kind": "router", "x": 290, "y": 90, "hostname": "R1" },
@@ -60,7 +60,7 @@
     "titre": "Deux VLANs routés par un trunk",
     "theme": "sous-interfaces",
     "source": "p. 3-7",
-    "consigne": "PC1 (VLAN 10, 192.168.10.10) est sur Fa0/1 de S1, PC2 (VLAN 20, 192.168.20.10) sur Fa0/2. S1 est relié à R1 par G0/1 ↔ G0/0. Configure les VLANs et le trunk sur S1, puis les sous-interfaces sur R1 (passerelles .1) pour que PC1 et PC2 communiquent.",
+    "consigne": "**Topologie**\n\n- **PC1** : VLAN 10, `192.168.10.10`, sur `Fa0/1` de S1\n- **PC2** : VLAN 20, `192.168.20.10`, sur `Fa0/2` de S1\n- S1 `G0/1` ↔ R1 `G0/0`\n\n**À faire**\n\n- sur **S1** : les VLANs et le trunk\n- sur **R1** : les sous-interfaces (passerelles `.1`)\n\nObjectif : PC1 et PC2 communiquent.",
     "devices": [
       { "id": "R1", "kind": "router", "x": 130, "y": 150, "hostname": "R1" },
       { "id": "S1", "kind": "switch", "x": 400, "y": 150, "hostname": "S1" },
@@ -121,7 +121,7 @@
     "titre": "Accès Internet avec NAT Overload",
     "theme": "nat",
     "source": "p. 2-4",
-    "consigne": "PC1 (192.168.1.10) doit joindre le serveur 8.8.8.8. R1 : G0/0 = 192.168.1.1/24 (LAN), G0/1 = 203.0.113.1/30 (vers le FAI). Le routeur du FAI est déjà configuré et ne connaît pas ton réseau privé : configure l'adressage, la route par défaut et le NAT Overload sur R1. Dès que la connectivité fonctionne, PC1 envoie un ping (visible avec « show ip nat translations »).",
+    "consigne": "**Objectif** : PC1 (`192.168.1.10`) doit joindre le serveur `8.8.8.8`.\n\n**Adressage de R1**\n\n- `G0/0` = `192.168.1.1/24` (LAN)\n- `G0/1` = `203.0.113.1/30` (vers le FAI)\n\nLe routeur du FAI est déjà configuré et **ne connaît pas ton réseau privé**.\n\n**À faire sur R1**\n\n- l'adressage\n- la route par défaut\n- le NAT Overload\n\nDès que la connectivité fonctionne, PC1 envoie un ping (visible avec `show ip nat translations`).",
     "devices": [
       { "id": "PC1", "kind": "pc", "x": 90, "y": 170, "ip": "192.168.1.10", "mask": "255.255.255.0", "gateway": "192.168.1.1" },
       { "id": "R1", "kind": "router", "x": 290, "y": 90, "hostname": "R1" },

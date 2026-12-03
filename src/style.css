@@ -425,6 +425,7 @@ pre {
 .tag-tache { background: #4f46e5; }
 .tag-depannage { background: #c2410c; }
 .tag-scenario { background: #15803d; }
+.tag-examen { background: #7c3aed; color: #fff; border-color: transparent; }
 
 /* ---------- Fenêtre façon Packet Tracer ---------- */
 
@@ -718,6 +719,37 @@ pre {
 .consigne {
   max-width: 80ch;
   font-size: 1rem;
+  line-height: 1.55;
+}
+
+.md > * + * {
+  margin-top: 8px;
+}
+
+.md ul {
+  margin: 0;
+  padding-left: 1.3em;
+}
+
+.md li + li {
+  margin-top: 3px;
+}
+
+.md li::marker {
+  color: var(--accent);
+}
+
+.md code {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-2);
+  font-size: 0.88em;
+  white-space: nowrap;
+}
+
+.md strong {
+  font-weight: 650;
 }
 
 .note {
@@ -848,6 +880,169 @@ pre {
   color: #d9f99d;
   font-size: 0.82rem;
   white-space: pre-wrap;
+}
+
+/* ---------- Examen situationnel ---------- */
+
+.exam-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 980px;
+}
+
+.topic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.topic {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.topic:hover {
+  border-color: var(--border-strong);
+}
+
+.topic:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.topic input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.topic span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.topic small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.exam-start {
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.seed-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.seed-input {
+  width: 130px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.exam-grid {
+  grid-template-columns: minmax(0, 1fr) 420px;
+}
+
+.exam-grid .ex-side {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.exam-subject .consigne {
+  font-size: 0.9rem;
+}
+
+.exam-timer {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.competences {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.competence {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.competence summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.competence-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.verdict {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.verdict-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.verdict-ko {
+  background: var(--err-soft);
+  color: var(--err);
+}
+
+.competence .objectives li.ko .check {
+  background: var(--err) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 4.5l7 7M11.5 4.5l-7 7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+  border-color: var(--err);
+}
+
+.exam-correction summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.exam-correction[open] summary {
+  margin-bottom: 8px;
+}
+
+.exam-correction .solution + .small {
+  margin-top: 8px;
 }
 
 /* ---------- Topologie ---------- */
@@ -1103,6 +1298,12 @@ td.num {
   .ex-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .exam-grid .ex-side {
+    position: static;
+    max-height: none;
+    order: -1;
+  }
 }
 
 @media (max-width: 960px) {
@@ -1242,6 +1443,23 @@ td.num {
   pointer-events: none;
 }
 
+.btn-guest {
+  width: 100%;
+  padding: 11px 18px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sidebar-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-guest:hover {
+  background: rgb(255 255 255 / 6%);
+  border-color: rgb(255 255 255 / 30%);
+}
+
 .login-message {
   min-height: 1.2em;
   color: #fbbf24;
@@ -1303,6 +1521,7 @@ td.num {
 .sync-ok::before { background: #4ade80; }
 .sync-offline::before { background: #f0a03c; }
 .sync-sync::before { background: #2bb6cf; }
+.sync-guest::before { background: #a1a1aa; }
 
 .link {
   align-self: flex-start;
@@ -1538,6 +1757,94 @@ tr.clickable:focus-visible {
   .stat-value {
     font-size: 1.1rem;
   }
+}
+
+/* ---------- Modération ---------- */
+
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-user .row-actions {
+  margin-top: 12px;
+}
+
+.presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.presence::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.presence-on {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.presence-on::before {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-soft);
+}
+
+.badge-banned {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--err-soft);
+  color: var(--err);
+  font-family: var(--font);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.system-message {
+  width: min(440px, calc(100vw - 32px));
+  padding: 22px 22px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.system-message::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.system-message h2 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+}
+
+.system-message p {
+  margin: 0 0 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.system-message .actions {
+  justify-content: flex-end;
+}
+
+.btn-guest:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .mode-switch {

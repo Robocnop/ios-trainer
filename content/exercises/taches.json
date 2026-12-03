@@ -7,7 +7,7 @@
     "source": "p. 1-2",
     "appareil": "router",
     "setup": [],
-    "consigne": "Configure le routeur : nom R1, interface GigabitEthernet0/0 en 192.168.1.1/24 et activée, mot de passe du mode privilégié « cisco », puis sauvegarde la configuration.",
+    "consigne": "Configure le routeur :\n\n- nom **R1**\n- interface `GigabitEthernet0/0` en `192.168.1.1/24`, activée\n- mot de passe du mode privilégié `cisco`\n\nPuis **sauvegarde** la configuration.",
     "horsCours": "Le mot de passe enable n'est pas dans le PDF : utilise « enable secret » (ou « enable password »).",
     "objectifs": [
       { "texte": "Le routeur s'appelle R1", "check": { "type": "hostname", "value": "R1" } },
@@ -38,7 +38,7 @@
     "source": "p. 2",
     "appareil": "router",
     "setup": [],
-    "consigne": "Prépare le routeur pour SSH comme dans le cours : nom MyRouter, domaine mydomain.com, clés RSA d'au moins 768 bits, SSH version 2, compte admin / mypassword, lignes vty 0 4 en login local et SSH uniquement. Sauvegarde.",
+    "consigne": "Prépare le routeur pour SSH comme dans le cours :\n\n- nom **MyRouter**, domaine `mydomain.com`\n- clés RSA d'au moins **768 bits**, SSH **version 2**\n- compte `admin` / `mypassword`\n- lignes `vty 0 4` en login local et **SSH uniquement**\n\nPuis **sauvegarde**.",
     "objectifs": [
       { "texte": "Nom MyRouter", "check": { "type": "hostname", "value": "MyRouter" } },
       { "texte": "Domaine mydomain.com", "check": { "type": "domain", "value": "mydomain.com" } },
@@ -76,7 +76,7 @@
     "source": "p. 2-3",
     "appareil": "router",
     "setup": [],
-    "consigne": "G0/0 doit être en 192.168.1.1/24 et active. Ajoute une route vers 192.168.2.0/24 via 192.168.1.2 et une route par défaut via 192.168.1.2. Vérifie avec « show ip route ».",
+    "consigne": "- `G0/0` en `192.168.1.1/24`, active\n- route vers `192.168.2.0/24` via `192.168.1.2`\n- route par défaut via `192.168.1.2`\n\nVérifie avec `show ip route`.",
     "objectifs": [
       { "texte": "G0/0 en 192.168.1.1/24", "check": { "type": "ifaceIp", "iface": "GigabitEthernet0/0", "ip": "192.168.1.1", "mask": "255.255.255.0" } },
       { "texte": "G0/0 activée", "check": { "type": "ifaceUp", "iface": "GigabitEthernet0/0" } },
@@ -103,7 +103,7 @@
     "source": "p. 3",
     "appareil": "router",
     "setup": [],
-    "consigne": "Le LAN 192.168.1.0/24 est sur G0/0 (192.168.1.1/24), Internet sur G0/1 (203.0.113.1/24). Active les deux interfaces et configure le NAT Overload avec l'access-list 1, comme dans le cours.",
+    "consigne": "**Plan d'adressage**\n\n- LAN `192.168.1.0/24` sur `G0/0` (`192.168.1.1/24`)\n- Internet sur `G0/1` (`203.0.113.1/24`)\n\nActive les deux interfaces et configure le **NAT Overload** avec l'**access-list 1**, comme dans le cours.",
     "objectifs": [
       { "texte": "G0/0 en 192.168.1.1/24", "check": { "type": "ifaceIp", "iface": "GigabitEthernet0/0", "ip": "192.168.1.1", "mask": "255.255.255.0" } },
       { "texte": "G0/1 en 203.0.113.1/24", "check": { "type": "ifaceIp", "iface": "GigabitEthernet0/1", "ip": "203.0.113.1", "mask": "255.255.255.0" } },
@@ -140,7 +140,7 @@
     "source": "p. 3-4",
     "appareil": "router",
     "setup": [],
-    "consigne": "Le routeur est relié en trunk au switch par G0/0. Crée G0/0.10 (VLAN 10, 192.168.10.1/24) et G0/0.20 (VLAN 20, 192.168.20.1/24), et active G0/0.",
+    "consigne": "Le routeur est relié en trunk au switch par `G0/0`.\n\n- `G0/0.10` : VLAN 10, `192.168.10.1/24`\n- `G0/0.20` : VLAN 20, `192.168.20.1/24`\n- active `G0/0`",
     "objectifs": [
       { "texte": "G0/0.10 en dot1Q 10", "check": { "type": "encap", "iface": "GigabitEthernet0/0.10", "vlan": 10 } },
       { "texte": "G0/0.10 en 192.168.10.1/24", "check": { "type": "ifaceIp", "iface": "GigabitEthernet0/0.10", "ip": "192.168.10.1", "mask": "255.255.255.0" } },
@@ -172,7 +172,7 @@
     "source": "p. 5-7",
     "appareil": "switch",
     "setup": [],
-    "consigne": "Sur le switch : crée le VLAN 10 nommé Ventes et le VLAN 20, place Fa0/1 en accès dans le VLAN 10, Fa0/2 en accès dans le VLAN 20, et fais de G0/1 un trunk limité aux VLANs 10 et 20.",
+    "consigne": "Sur le switch :\n\n- crée le **VLAN 10** nommé `Ventes` et le **VLAN 20**\n- `Fa0/1` en accès dans le VLAN 10\n- `Fa0/2` en accès dans le VLAN 20\n- `G0/1` en trunk limité aux VLANs 10 et 20",
     "objectifs": [
       { "texte": "VLAN 10 « Ventes »", "check": { "type": "vlan", "id": 10, "name": "Ventes" } },
       { "texte": "VLAN 20 créé", "check": { "type": "vlan", "id": 20 } },
@@ -210,7 +210,7 @@
     "source": "p. 6",
     "appareil": "switch",
     "setup": [],
-    "consigne": "Nomme le switch S1, donne-lui l'adresse de gestion 192.168.1.2/24 sur l'interface VLAN 1, active-la et sauvegarde.",
+    "consigne": "- nomme le switch **S1**\n- adresse de gestion `192.168.1.2/24` sur l'interface `VLAN 1`, activée\n\nPuis **sauvegarde**.",
     "objectifs": [
       { "texte": "Nom S1", "check": { "type": "hostname", "value": "S1" } },
       { "texte": "Vlan1 en 192.168.1.2/24", "check": { "type": "ifaceIp", "iface": "Vlan1", "ip": "192.168.1.2", "mask": "255.255.255.0" } },
@@ -238,7 +238,7 @@
     "source": "p. 5",
     "appareil": "switch",
     "setup": [],
-    "consigne": "Sur G0/1 : force 1000 Mb/s et le full duplex, et vérifie que le port est activé.",
+    "consigne": "Sur `G0/1` :\n\n- force **1000 Mb/s** et le **full duplex**\n- vérifie que le port est activé",
     "objectifs": [
       { "texte": "G0/1 à 1000 Mb/s", "check": { "type": "speed", "iface": "GigabitEthernet0/1", "value": "1000" } },
       { "texte": "G0/1 en full duplex", "check": { "type": "duplex", "iface": "GigabitEthernet0/1", "value": "full" } },

@@ -33,7 +33,7 @@
     "source": "p. 2",
     "appareil": "router",
     "setup": ["enable", "configure terminal"],
-    "consigne": "Entre dans la configuration de l'interface GigabitEthernet0/0.",
+    "consigne": "Entre dans la configuration de l'interface `GigabitEthernet0/0`.",
     "attendu": [{ "cmd": "interface", "args": { "0": "GigabitEthernet0/0" } }],
     "correction": ["interface GigabitEthernet 0/0"],
     "explication": "« interface [type] [numéro] » ouvre le mode de configuration d'interface (config-if). « int g0/0 » est accepté."
@@ -46,7 +46,7 @@
     "source": "p. 2",
     "appareil": "router",
     "setup": ["enable", "configure terminal", "interface GigabitEthernet0/0"],
-    "consigne": "Donne à cette interface l'adresse 192.168.1.1 avec le masque 255.255.255.0.",
+    "consigne": "Donne à cette interface l'adresse `192.168.1.1` avec le masque `255.255.255.0`.",
     "attendu": [{ "cmd": "ip-address", "args": { "0": "192.168.1.1", "1": "255.255.255.0" } }],
     "correction": ["ip address 192.168.1.1 255.255.255.0"],
     "explication": "« ip address [adresse] [masque] » s'utilise en mode interface. Le masque s'écrit en notation décimale pointée, pas en /24."
@@ -59,7 +59,7 @@
     "source": "p. 2",
     "appareil": "router",
     "setup": ["enable", "configure terminal", "interface GigabitEthernet0/0"],
-    "consigne": "Quelle commande active l'interface GigabitEthernet0/0 ?",
+    "consigne": "Quelle commande active l'interface `GigabitEthernet0/0` ?",
     "attendu": [{ "cmd": "shutdown", "negated": true }],
     "correction": ["no shutdown"],
     "explication": "Par défaut, les interfaces d'un routeur sont désactivées (shutdown). « no shutdown » les active."
@@ -85,7 +85,7 @@
     "source": "p. 2",
     "appareil": "router",
     "setup": ["enable", "configure terminal"],
-    "consigne": "Ajoute une route vers le réseau 192.168.2.0/24 en passant par le routeur voisin 192.168.1.2.",
+    "consigne": "Ajoute une route vers le réseau `192.168.2.0/24` en passant par le routeur voisin `192.168.1.2`.",
     "attendu": [{ "cmd": "ip-route", "args": { "0": "192.168.2.0", "1": "255.255.255.0", "2": "192.168.1.2" } }],
     "correction": ["ip route 192.168.2.0 255.255.255.0 192.168.1.2"],
     "explication": "« ip route [destination] [masque] [prochain saut] » se tape en configuration globale."
@@ -98,7 +98,7 @@
     "source": "p. 3",
     "appareil": "router",
     "setup": ["enable", "configure terminal"],
-    "consigne": "Configure la route par défaut (passerelle) vers 192.168.1.2.",
+    "consigne": "Configure la route par défaut (passerelle) vers `192.168.1.2`.",
     "attendu": [{ "cmd": "ip-route", "args": { "0": "0.0.0.0", "1": "0.0.0.0", "2": "192.168.1.2" } }],
     "correction": ["ip route 0.0.0.0 0.0.0.0 192.168.1.2"],
     "explication": "La route par défaut est une route statique vers 0.0.0.0 avec le masque 0.0.0.0 : elle couvre tous les réseaux sans route plus précise."
@@ -111,7 +111,7 @@
     "source": "p. 3",
     "appareil": "router",
     "setup": ["enable", "configure terminal"],
-    "consigne": "Crée l'access-list 1 qui autorise le réseau 192.168.1.0/24 à être traduit.",
+    "consigne": "Crée l'**access-list 1** qui autorise le réseau `192.168.1.0/24` à être traduit.",
     "attendu": [{ "cmd": "access-list-standard", "args": { "0": "1", "1": "192.168.1.0", "2": "0.0.0.255" } }],
     "correction": ["access-list 1 permit 192.168.1.0 0.0.0.255"],
     "explication": "L'ACL utilise un masque inversé (wildcard) : 0.0.0.255 pour un /24."
@@ -124,7 +124,7 @@
     "source": "p. 3",
     "appareil": "router",
     "setup": ["enable", "configure terminal", "interface GigabitEthernet0/0"],
-    "consigne": "GigabitEthernet0/0 est du côté du réseau privé. Marque-la pour le NAT.",
+    "consigne": "`GigabitEthernet0/0` est du côté du réseau privé. Marque-la pour le NAT.",
     "attendu": [{ "cmd": "ip-nat-inside" }],
     "correction": ["ip nat inside"],
     "explication": "« ip nat inside » marque l'interface côté réseau privé, « ip nat outside » celle côté réseau public."
@@ -137,7 +137,7 @@
     "source": "p. 3",
     "appareil": "router",
     "setup": ["enable", "configure terminal"],
-    "consigne": "Active le NAT Overload : les adresses de l'ACL 1 sortent avec l'adresse de GigabitEthernet0/1.",
+    "consigne": "Active le **NAT Overload** : les adresses de l'ACL 1 sortent avec l'adresse de `GigabitEthernet0/1`.",
     "attendu": [{ "cmd": "ip-nat-inside-source-overload", "args": { "0": "1", "1": "GigabitEthernet0/1" } }],
     "correction": ["ip nat inside source list 1 interface GigabitEthernet0/1 overload"],
     "explication": "Le mot-clé « overload » (PAT) permet à toutes les adresses privées de partager l'adresse de l'interface outside grâce aux ports."
@@ -150,7 +150,7 @@
     "source": "p. 3",
     "appareil": "router",
     "setup": ["enable", "configure terminal"],
-    "consigne": "Crée la sous-interface GigabitEthernet0/0.10 (pour le VLAN 10).",
+    "consigne": "Crée la sous-interface `GigabitEthernet0/0.10` (pour le VLAN 10).",
     "attendu": [{ "cmd": "interface-sub", "args": { "0": "GigabitEthernet0/0.10" } }],
     "correction": ["interface GigabitEthernet 0/0.10"],
     "explication": "Une sous-interface s'écrit interface.numéro ; le prompt devient Router(config-subif)#."
@@ -163,7 +163,7 @@
     "source": "p. 3-4",
     "appareil": "router",
     "setup": ["enable", "configure terminal", "interface GigabitEthernet0/0.10"],
-    "consigne": "Associe cette sous-interface au VLAN 10.",
+    "consigne": "Associe cette sous-interface au **VLAN 10**.",
     "attendu": [{ "cmd": "encapsulation-dot1q", "args": { "0": "10" } }],
     "correction": ["encapsulation dot1Q 10"],
     "explication": "« encapsulation dot1Q [numéro] » définit le VLAN transporté. Il faut la taper avant l'adresse IP de la sous-interface."
@@ -176,7 +176,7 @@
     "source": "p. 2",
     "appareil": "router",
     "setup": ["enable", "configure terminal"],
-    "consigne": "Définis le nom de domaine mydomain.com (nécessaire pour SSH).",
+    "consigne": "Définis le nom de domaine `mydomain.com` (nécessaire pour SSH).",
     "attendu": [{ "cmd": "ip-domain-name", "args": { "0": "mydomain.com" } }],
     "correction": ["ip domain-name mydomain.com"],
     "explication": "Le nom de domaine sert à nommer la paire de clés RSA (hostname.domaine)."
@@ -215,7 +215,7 @@
     "source": "p. 2",
     "appareil": "router",
     "setup": ["enable", "configure terminal", "line vty 0 4"],
-    "consigne": "Les lignes vty doivent utiliser les comptes créés avec « username ». Quelle commande ?",
+    "consigne": "Les lignes vty doivent utiliser les comptes créés avec `username`. Quelle commande ?",
     "attendu": [{ "cmd": "login-local" }],
     "correction": ["login local"],
     "explication": "« login local » demande un nom d'utilisateur et un mot de passe définis par « username … password … »."
@@ -293,7 +293,7 @@
     "source": "p. 6",
     "appareil": "switch",
     "setup": ["enable", "configure terminal"],
-    "consigne": "Crée le VLAN 10.",
+    "consigne": "Crée le **VLAN 10**.",
     "attendu": [{ "cmd": "vlan", "args": { "0": "10" } }],
     "correction": ["vlan 10"],
     "explication": "« vlan [numéro] » crée le VLAN et ouvre Switch(config-vlan)#."
@@ -306,7 +306,7 @@
     "source": "p. 6",
     "appareil": "switch",
     "setup": ["enable", "configure terminal", "vlan 10"],
-    "consigne": "Nomme ce VLAN « Ventes ».",
+    "consigne": "Nomme ce VLAN `Ventes`.",
     "attendu": [{ "cmd": "vlan-name", "args": { "0": "Ventes" } }],
     "correction": ["name Ventes"],
     "explication": "« name » s'utilise dans le mode config-vlan."
@@ -332,7 +332,7 @@
     "source": "p. 5-6",
     "appareil": "switch",
     "setup": ["enable", "configure terminal", "interface FastEthernet0/1", "switchport mode access"],
-    "consigne": "Place ce port dans le VLAN 10.",
+    "consigne": "Place ce port dans le **VLAN 10**.",
     "attendu": [{ "cmd": "switchport-access-vlan", "args": { "0": "10" } }],
     "correction": ["switchport access vlan 10"],
     "explication": "Si le VLAN n'existe pas encore, IOS le crée et l'annonce : « % Access VLAN does not exist. Creating vlan 10 »."
@@ -358,7 +358,7 @@
     "source": "p. 7",
     "appareil": "switch",
     "setup": ["enable", "configure terminal", "interface GigabitEthernet0/1", "switchport mode trunk"],
-    "consigne": "Limite ce trunk aux VLANs 10 et 20.",
+    "consigne": "Limite ce trunk aux **VLANs 10 et 20**.",
     "attendu": [{ "cmd": "switchport-trunk-allowed-vlan", "args": { "0": "10,20" } }],
     "correction": ["switchport trunk allowed vlan 10,20"],
     "explication": "Sans cette commande, tous les VLANs passent sur le trunk."
@@ -371,7 +371,7 @@
     "source": "p. 6",
     "appareil": "switch",
     "setup": ["enable", "configure terminal"],
-    "consigne": "Entre dans l'interface virtuelle du VLAN 1 pour donner une IP de gestion au switch.",
+    "consigne": "Entre dans l'interface virtuelle du **VLAN 1** pour donner une IP de gestion au switch.",
     "attendu": [{ "cmd": "interface-vlan", "args": { "0": "1" } }, { "cmd": "interface", "args": { "0": "Vlan1" } }],
     "correction": ["interface vlan 1"],
     "explication": "L'adresse IP d'un switch de couche 2 se met sur une interface VLAN (SVI), pas sur un port physique."
@@ -384,7 +384,7 @@
     "source": "p. 5",
     "appareil": "switch",
     "setup": ["enable", "configure terminal", "interface GigabitEthernet0/1"],
-    "consigne": "Force ce port à 1000 Mb/s.",
+    "consigne": "Force ce port à **1000 Mb/s**.",
     "attendu": [{ "cmd": "speed", "words": ["1000"] }],
     "correction": ["speed 1000"],
     "explication": "« speed [vitesse] » désactive l'auto-négociation de la vitesse. 1000 n'existe que sur les ports Gigabit."
@@ -397,7 +397,7 @@
     "source": "p. 5",
     "appareil": "switch",
     "setup": ["enable", "configure terminal", "interface GigabitEthernet0/1"],
-    "consigne": "Force ce port en full duplex.",
+    "consigne": "Force ce port en **full duplex**.",
     "attendu": [{ "cmd": "duplex", "words": ["full"] }],
     "correction": ["duplex full"],
     "explication": "« duplex [full | half] » : full permet d'émettre et de recevoir en même temps."

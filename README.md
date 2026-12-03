@@ -2,7 +2,7 @@
 
 **Simulateur de CLI Cisco IOS façon Packet Tracer pour réviser les commandes routeur et switch.**
 
-👉 **[robocnop.github.io/ios-trainer](https://robocnop.github.io/ios-trainer/)** (connexion avec un compte Discord)
+👉 **[robocnop.github.io/ios-trainer](https://robocnop.github.io/ios-trainer/)** (connexion avec un compte Discord, ou accès invité sans sauvegarde)
 
 On tape les commandes dans une vraie console IOS simulée (prompts, abréviations, Tab, `?`, messages d'erreur avec `^`, sorties `show` générées depuis l'état des équipements). L'aide diminue à mesure que les commandes sont maîtrisées, jusqu'à un mode examen sans aucune aide.
 
@@ -16,7 +16,7 @@ On tape les commandes dans une vraie console IOS simulée (prompts, abréviation
 | **51 exercices** | 34 flash, 8 configurations, 6 dépannages et 3 scénarios avec topologie cliquable. Tous sont validés sur l'état final des équipements, pas sur le texte tapé. |
 | **Simulation réseau** | Liens, VLAN et trunk, sous-interfaces 802.1Q, routage statique, NAT overload, ping de bout en bout. |
 | **Progression** | Tableau de bord par thème du cours, synchronisé sur le compte Discord, avec export et import JSON. |
-| **Administration** | Liste des utilisateurs et de leur progression, réservée aux comptes admin. |
+| **Administration** | Liste des utilisateurs et de leur progression, journal des visites invité (IP, pays, navigateur) et modération (expulsion, message système, bannissement d’IP), réservée aux comptes admin. |
 | **Mobile et PWA** | Mise en page téléphone, barre de touches tactiles (Tab, `?`, flèches, Ctrl+Z), installable et utilisable hors ligne. |
 
 ## Thèmes couverts
