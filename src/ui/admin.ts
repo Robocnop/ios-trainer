@@ -1,4 +1,4 @@
-import { avatarUrl, displayName, type AdminUser, type Ban, type GuestVisit, type TargetType } from '../cloud/api';
+import { avatarUrl, defaultAvatarUrl, displayName, type AdminUser, type Ban, type GuestVisit, type TargetType } from '../cloud/api';
 import { COMMANDS } from '../engine/data';
 import { EXERCISES } from '../exercises/data';
 import { LEVEL_INFO } from '../learn/coach';
@@ -97,6 +97,7 @@ function summarize(u: AdminUser): Summary {
 function identity(u: AdminUser, size: number): HTMLElement {
   const img = el('img', { class: 'avatar' });
   img.src = avatarUrl(u, size * 2);
+  img.addEventListener('error', () => (img.src = defaultAvatarUrl(u.id)), { once: true });
   img.alt = '';
   img.width = size;
   img.height = size;

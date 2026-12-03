@@ -3,7 +3,7 @@ import './style.css';
 import {
   api,
   AuthError,
-  avatarUrl,
+  avatarUrl, defaultAvatarUrl,
   BannedError,
   displayName,
   ping,
@@ -191,6 +191,8 @@ function renderUser(state: SyncState): void {
   }
   const img = el('img', { class: 'avatar' });
   img.src = avatarUrl(me, 64);
+  const fallback = defaultAvatarUrl(me.id);
+  img.addEventListener('error', () => (img.src = fallback), { once: true });
   img.alt = '';
   img.width = 32;
   img.height = 32;

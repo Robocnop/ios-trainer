@@ -139,10 +139,17 @@ export async function ping(since: number | null): Promise<PingResult | null> {
   }
 }
 
-export function avatarUrl(u: { id: string; avatar: string | null }, size = 64): string {
-  if (u.avatar) return `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=${size}`;
-  const index = Number((BigInt(u.id) >> 22n) % 6n);
+/** Le CDN Discord refuse (400) toute taille qui n'est pas une puissance de 2 entre 16 et 4096. */
+const cdnSize = (size: number): number => Math.min(4096, Math.max(16, 2 ** Math.ceil(Math.log2(Math.max(1, size)))));
+
+export function defaultAvatarUrl(id: string): string {
+  const index = Number((BigInt(id) >> 22n) % 6n);
   return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
+}
+
+export function avatarUrl(u: { id: string; avatar: string | null }, size = 64): string {
+  if (u.avatar) return `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=${cdnSize(size)}`;
+  return defaultAvatarUrl(u.id);
 }
 
 export const displayName = (u: { username: string; globalName: string | null }): string => u.globalName || u.username;
