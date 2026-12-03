@@ -3,7 +3,7 @@ import { examScore, formatTime } from '../src/exercises/score';
 import { Device } from '../src/engine/device';
 import { Session } from '../src/engine/session';
 import { Coach } from '../src/learn/coach';
-import { expiringStore, INTERVALS, MASTERED_BOX, Progress, STORAGE_KEY } from '../src/learn/progress';
+import { expiringStore, INTERVALS, MASTERED_BOX, Progress, shouldAskApm, STORAGE_KEY } from '../src/learn/progress';
 
 function memoryStore() {
   const m = new Map<string, string>();
@@ -253,5 +253,52 @@ describe('score et meilleur score des exercices', () => {
     p.recordExam('ex', { score: 100, mode: 'plan', timeMs: 9000 });
     expect(p.data.exercises!.ex.bestByMode).toEqual({ plan: { score: 100, time: 8000 }, libre: { score: 60, time: 2000 } });
     expect(p.data.exercises!.ex).toMatchObject({ best: 100, bestMode: 'plan', bestTime: 8000 });
+  });
+});
+
+describe('mention APM (pages du cours PDF)', () => {
+  const base = { version: 1, level: 'guide', commands: {} };
+
+  it('est indéfinie par défaut et masque les pages', () => {
+    const p = new Progress(null);
+    expect(p.apm).toBeUndefined();
+    expect(p.showCourseRefs).toBe(false);
+  });
+
+  it('se stocke, se recharge et active l’affichage', () => {
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    const p = new Progress(store);
+    p.apm = true;
+    const reloaded = new Progress(store);
+    expect(reloaded.apm).toBe(true);
+    expect(reloaded.showCourseRefs).toBe(true);
+    reloaded.apm = false;
+    expect(new Progress(store).showCourseRefs).toBe(false);
+  });
+
+  it('reste compatible avec le format v1 et écarte une valeur invalide', () => {
+    expect(Progress.fromData(base).apm).toBeUndefined();
+    expect(Progress.fromData({ ...base, apm: false }).apm).toBe(false);
+    expect(Progress.fromData({ ...base, apm: 'oui' }).apm).toBeUndefined();
+  });
+
+  it('la fusion invité vers compte ne touche pas au choix du compte', () => {
+    const account = Progress.fromData({ ...base, apm: true });
+    account.merge({ ...base, apm: false });
+    expect(account.apm).toBe(true);
+    const asked = Progress.fromData(base);
+    asked.merge({ ...base, apm: true });
+    expect(asked.apm).toBeUndefined();
+    const refused = Progress.fromData({ ...base, apm: false });
+    refused.merge({ ...base, apm: true });
+    expect(refused.apm).toBe(false);
+  });
+
+  it('shouldAskApm : compte sans réponse oui, invité non, déjà répondu non', () => {
+    expect(shouldAskApm({}, false)).toBe(true);
+    expect(shouldAskApm({}, true)).toBe(false);
+    expect(shouldAskApm({ apm: false }, false)).toBe(false);
+    expect(shouldAskApm({ apm: true }, false)).toBe(false);
   });
 });

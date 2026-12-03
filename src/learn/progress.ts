@@ -43,6 +43,8 @@ export interface ProgressData {
   commands: Record<string, CmdProgress>;
   exercises?: Record<string, ExerciseRecord>;
   examMode?: ExamMode;
+  /** Membre de l'APM (accès au PDF du cours) ; absent tant que la question n'a pas été posée. */
+  apm?: boolean;
 }
 
 const MIN = 60_000;
@@ -108,12 +110,18 @@ function parseData(x: unknown): ProgressData | null {
   );
   if (!commandsOk) return null;
   const data = x as unknown as ProgressData;
+  if (data.apm !== undefined && typeof data.apm !== 'boolean') delete data.apm;
   if (x.exercises !== undefined) {
     data.exercises = isRecord(x.exercises)
       ? (Object.fromEntries(Object.entries(x.exercises).filter(([, rec]) => isExerciseRecord(rec))) as Record<string, ExerciseRecord>)
       : {};
   }
   return data;
+}
+
+/** Faut-il poser la question « APM » ? Jamais aux invités, une seule fois pour un compte. */
+export function shouldAskApm(data: Pick<ProgressData, 'apm'>, guest: boolean): boolean {
+  return !guest && data.apm === undefined;
 }
 
 const better = (a: ModeBest, b: ModeBest): ModeBest => (b.score > a.score || (b.score === a.score && b.time < a.time) ? b : a);
@@ -274,6 +282,20 @@ export class Progress {
     this.save();
   }
 
+  /** Les mentions de pages du PDF du cours ne concernent que les membres de l'APM. */
+  get showCourseRefs(): boolean {
+    return this.data.apm === true;
+  }
+
+  get apm(): boolean | undefined {
+    return this.data.apm;
+  }
+
+  set apm(value: boolean) {
+    this.data.apm = value;
+    this.save();
+  }
+
   private updateExercise(id: string, success: boolean): ExerciseRecord {
     const all = (this.data.exercises ??= {});
     const prev = all[id];
@@ -299,7 +321,8 @@ export class Progress {
 
   /**
    * Ajoute une autre progression (celle d'un invité) à celle-ci : compteurs additionnés,
-   * meilleure boîte conservée, un exercice réussi d'un côté reste réussi. Le niveau ne change pas.
+   * meilleure boîte conservée, un exercice réussi d'un côté reste réussi. Le niveau et le choix APM
+   * du compte ne changent pas : celui de l'invité est ignoré.
    */
   merge(raw: unknown): void {
     const data = parseData(raw);

@@ -1961,3 +1961,15 @@ tr.clickable:focus-visible {
 .exam-example {
   border-color: var(--border-strong);
 }
+
+.course-ref[hidden] {
+  display: none;
+}
+
+.apm-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}

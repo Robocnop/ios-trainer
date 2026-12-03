@@ -65,6 +65,7 @@ export function renderDashboard(root: HTMLElement, progress: Progress): void {
   }
   const exCard = el('section', { class: 'card' }, el('h2', { text: 'Exercices' }), exGrid);
 
+  const refs = progress.showCourseRefs;
   const themes = THEMES.map((t) => {
     const cmds = COMMANDS.filter((c) => c.theme === t.id);
     const counts = countBy(progress, cmds.map((c) => c.id));
@@ -77,7 +78,7 @@ export function renderDashboard(root: HTMLElement, progress: Progress): void {
           {},
           el('td', {}, el('code', { text: commandLabel(c) })),
           el('td', { text: c.description }),
-          el('td', { text: c.horsCours ? 'hors cours' : c.source ?? '' }),
+          ...(refs ? [el('td', { text: c.horsCours ? 'hors cours' : c.source ?? '' })] : []),
           el('td', {}, statusChip(progress.status(c.id))),
           el('td', { class: 'num', text: p ? `${p.ok} / ${p.helped} / ${p.errors}` : '—' }),
         ),
@@ -94,7 +95,7 @@ export function renderDashboard(root: HTMLElement, progress: Progress): void {
           {},
           el('th', { text: 'Commande' }),
           el('th', { text: 'Rôle' }),
-          el('th', { text: 'Source' }),
+          ...(refs ? [el('th', { text: 'Source' })] : []),
           el('th', { text: 'État' }),
           el('th', { class: 'num', text: 'Sans aide / avec aide / erreurs' }),
         ),
@@ -104,13 +105,12 @@ export function renderDashboard(root: HTMLElement, progress: Progress): void {
     const details = el('details', { class: 'card theme' });
     details.dataset.theme = t.id;
     details.open = open.has(t.id);
-    const pages = `PDF p. ${t.pages.join(', ')}`;
     details.append(
       el(
         'summary',
         {},
         el('span', { class: 'theme-title', text: t.titre }),
-        el('span', { class: 'muted', text: pages }),
+        ...(refs ? [el('span', { class: 'muted', text: `PDF p. ${t.pages.join(', ')}` })] : []),
         bar(counts, cmds.length),
         el('span', { class: 'muted', text: `${counts.maitrise}/${cmds.length} maîtrisées` }),
       ),
