@@ -30,6 +30,7 @@ saisie ──► terminal.ts ──► session.ts ──► parser.ts (abréviat
 | `src/engine/show.ts` | Sorties `show` générées depuis l'état, au format Packet Tracer. |
 | `src/engine/network.ts` | Topologie des scénarios : segments L2 (VLAN et trunk), routage, NAT overload, ping avec ARP. |
 | `src/exam/result.ts` | Examen au résultat : sujets sans valeur imposée, exigences vérifiables, solutions d'exemple. |
+| `src/ui/report.ts` | Rapport d'examen imprimable (note, schéma SVG final, correction, configuration de l'élève, solution). `buildReportHtml` est pure et testée ; `printReport` l'affiche dans une iframe cachée et appelle `print()` (« Enregistrer au format PDF »). Bouton « Exporter en PDF » après la remise ou l'abandon, pour les deux types d'examen. |
 | `src/engine/pcconfig.ts` | Validation et application de la configuration IP d'un PC. |
 | `src/learn/progress.ts` | Maîtrise par commande (boîtes de Leitner) et résultats des exercices, stockés dans le localStorage puis synchronisés. |
 | `src/learn/coach.ts` | Règles des niveaux d'aide : Tab, `?`, suggestion grise, aide masquée pour une commande maîtrisée. |

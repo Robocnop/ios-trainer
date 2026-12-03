@@ -11,7 +11,11 @@ import { renderPcPanel } from './pcpanel';
 import { renderMarkdown } from './markdown';
 import { el } from './panel';
 import { CliTerminal } from './terminal';
+import { buildReportHtml, printReport, reportFilename, type ReportData, type ReportDevice } from './report';
 import { renderTopology } from './topology';
+import { configBody } from '../engine/show';
+import { Device } from '../engine/device';
+import { fmtIp } from '../engine/ip';
 
 const TOPICS_KEY = 'ios-trainer:exam-topics';
 const KIND_KEY = 'ios-trainer:exam-kind';
@@ -34,6 +38,7 @@ interface Run {
   rresults: RequirementResult[] | null;
   elapsed: number;
   counted: boolean;
+  abandoned: boolean;
   dom: {
     topology: HTMLElement;
     pc: HTMLElement;
@@ -60,6 +65,8 @@ export class ExamView {
   constructor(
     private readonly root: HTMLElement,
     private readonly progress?: Progress,
+    /** Nom affiché sur le rapport : compte Discord ou mode invité / local. */
+    private readonly studentName: () => string = () => 'Invité / mode local',
   ) {
     this.coach.progress.level = 'entrainement';
     this.topics = new Set(this.loadTopics());
@@ -73,7 +80,7 @@ export class ExamView {
 
   /** Un examen est commencé mais pas encore remis. */
   get inProgress(): boolean {
-    return !!this.run && !this.run.results && !this.run.rresults;
+    return !!this.run && !this.run.results && !this.run.rresults && !this.run.abandoned;
   }
 
   focus(): void {
@@ -240,6 +247,7 @@ export class ExamView {
 
   private start(seed: number): void {
     this.stop();
+    this.exportStatus.textContent = '';
     const result = this.kind === 'resultat';
     const subject = result ? undefined : generateExam([...this.topics], seed);
     const rsub = result ? generateResultExam([...this.topics], seed) : undefined;
@@ -296,6 +304,7 @@ export class ExamView {
       rresults: null,
       elapsed: 0,
       counted: false,
+      abandoned: false,
       dom: { topology, pc: pcHost, tabs, host, side, subject: subjectCard, timer: null },
     };
     for (const s of cli) {
@@ -335,7 +344,7 @@ export class ExamView {
 
   private renderTopology(): void {
     const r = this.run!;
-    const editable = r.kind === 'resultat' && !r.rresults;
+    const editable = r.kind === 'resultat' && !r.rresults && !r.abandoned;
     renderTopology(r.dom.topology, r.world, r.selected, (id) => this.select(id), editable ? (id) => this.openPc(id) : undefined);
   }
 
@@ -396,6 +405,10 @@ export class ExamView {
 
   private renderSide(): void {
     const r = this.run!;
+    if (r.abandoned) {
+      this.renderAbandoned(r);
+      return;
+    }
     if (r.rsub) {
       this.renderResultSide(r, r.rsub);
       return;
@@ -417,9 +430,7 @@ export class ExamView {
             'div',
             { class: 'actions' },
             this.button('Remettre ma copie', 'btn-primary', () => this.submit()),
-            this.button('Abandonner', 'btn-ghost', () => {
-              if (confirm('Abandonner cet examen ? Ta configuration sera perdue.')) this.renderSetup();
-            }),
+            this.button('Abandonner', 'btn-ghost', () => this.abandon()),
           ),
         ),
         r.dom.subject,
@@ -472,13 +483,16 @@ export class ExamView {
       el(
         'div',
         { class: 'actions' },
-        this.button('Nouveau sujet', 'btn-primary', () => this.start(randomSeed())),
+        this.button('Exporter en PDF', 'btn-primary', () => this.exportPdf()),
+        this.button('Nouveau sujet', '', () => this.start(randomSeed())),
         this.button('Refaire ce sujet', '', () => this.start(r.seed)),
         this.button('Changer les thèmes', 'btn-ghost', () => this.renderSetup()),
       ),
+      this.exportStatus,
       r.dom.subject,
     );
   }
+
   private renderResultSide(r: Run, rsub: ResultSubject): void {
     if (!r.rresults) {
       const timer = el('strong', { class: 'exam-timer' });
@@ -497,9 +511,7 @@ export class ExamView {
             'div',
             { class: 'actions' },
             this.button('Rendre ma copie', 'btn-primary', () => this.submit()),
-            this.button('Abandonner', 'btn-ghost', () => {
-              if (confirm('Abandonner cet examen ? Ta configuration sera perdue.')) this.renderSetup();
-            }),
+            this.button('Abandonner', 'btn-ghost', () => this.abandon()),
           ),
         ),
         r.dom.subject,
@@ -553,11 +565,135 @@ export class ExamView {
       el(
         'div',
         { class: 'actions' },
-        this.button('Nouveau sujet', 'btn-primary', () => this.start(randomSeed())),
+        this.button('Exporter en PDF', 'btn-primary', () => this.exportPdf()),
+        this.button('Nouveau sujet', '', () => this.start(randomSeed())),
         this.button('Refaire ce sujet', '', () => this.start(r.seed)),
         this.button('Changer les thèmes', 'btn-ghost', () => this.renderSetup()),
       ),
+      this.exportStatus,
       r.dom.subject,
     );
+  }
+
+  /* ---------- Abandon et export PDF ---------- */
+
+  private readonly exportStatus = el('p', { class: 'missing small' });
+
+  private abandon(): void {
+    const r = this.run!;
+    if (!confirm('Abandonner cet examen ? Ta configuration ne sera pas notée.')) return;
+    window.clearInterval(this.timer);
+    r.elapsed = Date.now() - r.started;
+    r.abandoned = true;
+    r.dom.timer = null;
+    r.dom.pc.replaceChildren();
+    this.renderTopology();
+    this.renderSide();
+  }
+
+  private renderAbandoned(r: Run): void {
+    r.dom.side.replaceChildren(
+      el(
+        'section',
+        { class: 'card result result-ko' },
+        el('h3', { text: 'Examen abandonné' }),
+        el('p', { class: 'muted small', text: `Copie non remise, non notée · sujet n° ${r.seed}. Tu peux exporter ta configuration et une proposition de solution.` }),
+      ),
+      el(
+        'div',
+        { class: 'actions' },
+        this.button('Exporter en PDF', 'btn-primary', () => this.exportPdf()),
+        this.button('Nouveau sujet', '', () => this.start(randomSeed())),
+        this.button('Refaire ce sujet', '', () => this.start(r.seed)),
+        this.button('Changer les thèmes', 'btn-ghost', () => this.renderSetup()),
+      ),
+      this.exportStatus,
+      r.dom.subject,
+    );
+  }
+
+  private exportPdf(): void {
+    const r = this.run;
+    if (!r) return;
+    const data = this.reportData(r);
+    this.exportStatus.textContent = printReport(buildReportHtml(data), reportFilename(data))
+      ? ''
+      : 'Impossible d’ouvrir la fenêtre d’impression : autorise-la dans ton navigateur puis réessaie.';
+  }
+
+  private reportData(r: Run): ReportData {
+    const result = r.kind === 'resultat';
+    const topicList = result ? RESULT_TOPICS : EXAM_TOPICS;
+    const ids = r.subject?.topics ?? r.rsub!.topics;
+    const svg = r.dom.topology.querySelector('svg')?.cloneNode(true) as SVGElement | undefined;
+    for (const n of svg?.querySelectorAll('[tabindex], [role], [aria-label]') ?? []) {
+      n.removeAttribute('tabindex');
+      n.removeAttribute('role');
+      n.removeAttribute('aria-label');
+    }
+
+    const config: ReportDevice[] = [];
+    const pcConfig: string[] = [];
+    for (const spec of r.world.specs) {
+      const node = r.world.nodes.get(spec.id);
+      if (node instanceof Device && !spec.verrouille && spec.kind !== 'pc') {
+        const lines = configBody(node).filter((l, i, a) => !(l === '!' && a[i - 1] === '!'));
+        config.push({ id: spec.id === node.hostname ? spec.id : `${spec.id} (${node.hostname})`, lines });
+      } else if (node instanceof PcHost) {
+        const ip = node.ip === null ? '(non configurée)' : `${fmtIp(node.ip)}  ${fmtIp(node.mask)}  passerelle ${node.gateway === null ? '(aucune)' : fmtIp(node.gateway)}`;
+        pcConfig.push(`${spec.id} : ${ip}`);
+      }
+    }
+
+    let groups: ReportData['groups'] = [];
+    let acquired = 0;
+    let total = 0;
+    let score: number | null = null;
+    let solution: ReportDevice[] = [];
+    let solutionPcs: string[] = [];
+    let solutionNote: string;
+    if (r.rsub) {
+      const sol: Solution = r.rsub.solutions[0];
+      solution = Object.entries(sol.devices).map(([id, lines]) => ({ id, lines }));
+      solutionPcs = Object.entries(sol.pcs).map(([id, p]) => `${id} : ${p.ip}  ${p.mask}  passerelle ${p.gateway ?? '(aucune)'}`);
+      solutionNote =
+        'Ceci n’est qu’UNE configuration possible parmi beaucoup d’autres : toute configuration qui satisfait le cahier des charges aurait obtenu les mêmes points.';
+      if (r.rresults) {
+        groups = [{ titre: null, items: r.rresults.map((x) => ({ texte: x.texte, ok: x.ok, manque: x.manque })) }];
+        acquired = r.rresults.filter((x) => x.ok).length;
+        total = r.rresults.length;
+        score = resultScore(r.rresults);
+      } else total = r.rsub.requirements.length;
+    } else {
+      solution = Object.entries(r.subject!.correction).map(([id, lines]) => ({ id, lines }));
+      solutionNote = 'Correction de référence : commandes attendues pour ce sujet, par équipement.';
+      if (r.results) {
+        groups = r.results.map((c) => ({ titre: c.label, acquis: c.acquis, items: c.criteria.map((x) => ({ texte: x.texte, ok: x.ok })) }));
+        acquired = r.results.filter((c) => c.acquis).length;
+        total = r.results.length;
+      } else total = new Set(r.subject!.criteria.map((c) => c.competence)).size;
+    }
+
+    return {
+      kind: r.kind,
+      seed: r.seed,
+      topics: ids.map((id) => topicList.find((t) => t.id === id)?.label ?? id),
+      date: new Date(),
+      student: this.studentName(),
+      help: 'Packet Tracer (Tab et ?, sans suggestion)',
+      abandoned: r.abandoned,
+      score,
+      elapsedMs: r.elapsed,
+      acquired,
+      total,
+      unit: result ? 'exigence' : 'compétence',
+      groups,
+      topologySvg: svg ? svg.outerHTML : null,
+      config,
+      pcConfig,
+      solution,
+      solutionPcs,
+      solutionNote,
+    };
   }
 }
