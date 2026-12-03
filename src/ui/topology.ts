@@ -36,9 +36,10 @@ function icon(kind: 'router' | 'switch' | 'pc'): SVGGElement {
     g.append(svg('ellipse', { cx: 0, cy: -4, rx: 30, ry: 14, class: 'topo-top' }));
     g.append(arrow(-18, -4, 18, -4), arrow(18, -4, -18, -4), arrow(0, -12, 0, 4), arrow(0, 4, 0, -12));
   } else if (kind === 'switch') {
-    g.append(svg('path', { d: 'M-32 -8L-26 -18H26L32 -8V14H-32Z', class: 'topo-body' }));
-    g.append(svg('rect', { x: -32, y: -8, width: 64, height: 22, class: 'topo-top' }));
-    g.append(arrow(-22, 0, 22, 0), arrow(22, 7, -22, 7), arrow(-22, -4, 22, 4), arrow(22, -4, -22, 4));
+    g.append(svg('path', { d: 'M-34 -4H24V12H-34Z', class: 'topo-body' }));
+    g.append(svg('path', { d: 'M24 -4L34 -18V-2L24 12Z', class: 'topo-body' }));
+    g.append(svg('path', { d: 'M-24 -18H34L24 -4H-34Z', class: 'topo-top' }));
+    g.append(arrow(-18, -14, 18, -14), arrow(12, -8, -24, -8));
   } else {
     g.append(svg('rect', { x: -22, y: -20, width: 44, height: 30, rx: 3, class: 'topo-body' }));
     g.append(svg('rect', { x: -17, y: -15, width: 34, height: 20, rx: 1, class: 'topo-screen' }));
