@@ -22,6 +22,7 @@ import { Coach } from './learn/coach';
 import { expiringStore, Progress, STORAGE_KEY, type Level } from './learn/progress';
 import { renderAdminDetail, renderAdminList, type AdminActions } from './ui/admin';
 import { renderDashboard } from './ui/dashboard';
+import { ExamView } from './ui/exam';
 import { ExercisesView } from './ui/exercises';
 import { createKeybar } from './ui/keybar';
 import { el, renderPanel } from './ui/panel';
@@ -35,7 +36,8 @@ interface Slot {
   pane?: HTMLElement;
 }
 
-type View = 'console' | 'exercises' | 'progress' | 'admin';
+type View = 'console' | 'exercises' | 'exam' | 'progress' | 'admin';
+const VIEWS: View[] = ['console', 'exercises', 'exam', 'progress', 'admin'];
 type SyncState = 'sync' | 'ok' | 'offline' | 'local' | 'guest' | 'merged';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -71,6 +73,7 @@ const dashboard = $('#dashboard');
 const levelInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="level"]')];
 const navButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-view]')];
 let exercises: ExercisesView | null = null;
+let exam: ExamView | null = null;
 
 const refreshPanel = () => renderPanel(panel, coach, active.session, lastLine);
 
@@ -108,7 +111,7 @@ function setLevel(level: Level): void {
 function setView(next: View): void {
   view = next;
   for (const b of navButtons) b.setAttribute('aria-current', String(b.dataset.view === next));
-  for (const v of ['console', 'exercises', 'progress', 'admin'] as View[]) {
+  for (const v of VIEWS) {
     $(`#view-${v}`).classList.toggle('hidden', v !== next);
   }
   if (next === 'progress') renderDashboard(dashboard, progress);
@@ -117,6 +120,7 @@ function setView(next: View): void {
     exercises!.renderList();
     exercises!.focus();
   }
+  if (next === 'exam') exam!.focus();
   if (next === 'admin') void loadAdmin();
   saveRoute();
 }
@@ -124,7 +128,6 @@ function setView(next: View): void {
 /* ---------- Dernière page visitée (restaurée après un rafraîchissement) ---------- */
 
 const ROUTE_KEY = 'ios-trainer:route';
-const VIEWS: View[] = ['console', 'exercises', 'progress', 'admin'];
 let pendingAdmin = false;
 
 /** Mémorise la page courante dans l'URL (#exercises/s-nat-internet) et sur l'appareil. */
@@ -156,7 +159,7 @@ function restoreRoute(): void {
   }
   // L'admin n'est accessible qu'une fois le compte vérifié par le serveur (voir connect()).
   pendingAdmin = name === 'admin';
-  setView(name === 'progress' ? 'progress' : 'console');
+  setView(name === 'progress' || name === 'exam' ? name : 'console');
 }
 
 /* ---------- Compte et synchronisation ---------- */
@@ -470,6 +473,11 @@ function startApp(asGuest = false): void {
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
   exercises = new ExercisesView($('#ex-list'), $('#ex-work'), coach, progress, saveRoute);
+  exam = new ExamView($('#exam-root'));
+  // Un examen en cours est perdu au rechargement : le navigateur demande confirmation.
+  window.addEventListener('beforeunload', (e) => {
+    if (exam?.inProgress) e.preventDefault();
+  });
 
   for (const slot of slots) {
     const b = document.createElement('button');

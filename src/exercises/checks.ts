@@ -21,6 +21,10 @@ function check(d: Device, c: DeviceCheck, world: World): boolean {
       return !!iface && !iface.shutdown;
     case 'enablePass':
       return d.enableSecret === c.value || (d.enableSecret === null && d.enablePassword === c.value);
+    case 'console':
+      return d.con.password === c.password && d.con.login === 'login';
+    case 'description':
+      return !!iface?.description?.trim();
     case 'domain':
       return d.domainName?.toLowerCase() === c.value.toLowerCase();
     case 'rsa':

@@ -49,7 +49,8 @@ export function renderTopology(
   selected: string,
   onSelect: (id: string) => void,
 ): void {
-  const root = svg('svg', { viewBox: '0 0 800 310', class: 'topology', role: 'img', 'aria-label': 'Topologie du scénario' });
+  const height = Math.max(310, ...world.specs.map((s) => (s.y ?? 170) + 95));
+  const root = svg('svg', { viewBox: `0 0 800 ${height}`, class: 'topology', role: 'img', 'aria-label': 'Topologie du scénario' });
   const pos = new Map(world.specs.map((s) => [s.id, { x: s.x ?? 400, y: s.y ?? 170 }]));
   const portUp = (node: string, iface: string): boolean => {
     const n = world.nodes.get(node);
