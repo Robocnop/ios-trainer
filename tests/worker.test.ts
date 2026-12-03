@@ -69,6 +69,9 @@ function memoryStore() {
     async putProgress(id: string, data: string, now: number) {
       progress.set(id, { data, updated_at: now });
     },
+    async listProgress() {
+      return [...progress.entries()].map(([id, p]) => ({ ...users.get(id), data: p.data, updated_at: p.updated_at }));
+    },
     async listUsers() {
       return [...users.values()].map((u) => ({ ...u, data: progress.get(u.id as string)?.data ?? null, updated_at: null }));
     },
@@ -102,6 +105,7 @@ function setup() {
   const accounts: Record<string, { id: string; username: string }> = {
     'tok-admin': { id: ADMIN, username: 'admin' },
     'tok-eleve': { id: '42', username: 'eleve' },
+    'tok-autre': { id: '43', username: 'autre' },
   };
   const app = createApp({
     store,
@@ -163,6 +167,32 @@ describe('API du Worker', () => {
     const eleve = body.users.find((u: { id: string }) => u.id === '42');
     expect(eleve.progress).toEqual(progress);
     expect(body.users.find((u: { id: string }) => u.id === ADMIN).isAdmin).toBe(true);
+  });
+
+  it('classement : accessible à un non-admin, trié, sans fuite de la progression', async () => {
+    const { call } = setup();
+    const ex = (best: number, bestMode: string, status = 'reussi') => ({ status, attempts: 1, at: 1, best, bestMode });
+    await call('PUT', '/progress', 'tok-eleve', { ...progress, exercises: { a: ex(100, 'libre'), b: ex(100, 'plan') } });
+    await call('PUT', '/progress', 'tok-autre', { ...progress, exercises: { a: ex(100, 'plan'), f: { status: 'reussi', attempts: 1, at: 1 } } });
+    await call('PUT', '/progress', 'tok-admin', progress);
+    const r = await call('GET', '/leaderboard', 'tok-eleve');
+    expect(r.status).toBe(200);
+    const { entries } = await r.json();
+    expect(entries.map((e: { id: string }) => e.id)).toEqual(['42', '43', ADMIN]);
+    expect(entries[0]).toMatchObject({ name: 'eleve', points: 150, parfaitsSansPlan: 1, reussis: 2 });
+    expect(entries[1]).toMatchObject({ points: 50, parfaitsSansPlan: 0, reussis: 2 });
+    expect(JSON.stringify(entries)).not.toContain('commands');
+    expect(entries[0]).not.toHaveProperty('progress');
+  });
+
+  it('classement : 401 sans jeton, égalité départagée par updatedAt', async () => {
+    const { call } = setup();
+    expect((await call('GET', '/leaderboard')).status).toBe(401);
+    await call('PUT', '/progress', 'tok-eleve', progress);
+    await call('PUT', '/progress', 'tok-autre', progress);
+    const { entries } = await (await call('GET', '/leaderboard', 'tok-eleve')).json();
+    expect(entries.every((e: { points: number }) => e.points === 0)).toBe(true);
+    expect(entries[0].updatedAt).toBeLessThanOrEqual(entries[1].updatedAt);
   });
 
   it('enregistre une visite invité sans jeton, avec l’IP, et seul l’admin la voit', async () => {

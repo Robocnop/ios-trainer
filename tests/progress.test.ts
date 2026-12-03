@@ -243,4 +243,15 @@ describe('score et meilleur score des exercices', () => {
     p.examMode = 'libre';
     expect(new Progress(store).examMode).toBe('libre');
   });
+
+  it('garde le meilleur score par mode, indépendamment de l’autre', () => {
+    const p = fresh();
+    p.recordExam('ex', { score: 100, mode: 'plan', timeMs: 8000 });
+    p.recordExam('ex', { score: 60, mode: 'libre', timeMs: 3000 });
+    p.recordExam('ex', { score: 40, mode: 'libre', timeMs: 1000 });
+    p.recordExam('ex', { score: 60, mode: 'libre', timeMs: 2000 });
+    p.recordExam('ex', { score: 100, mode: 'plan', timeMs: 9000 });
+    expect(p.data.exercises!.ex.bestByMode).toEqual({ plan: { score: 100, time: 8000 }, libre: { score: 60, time: 2000 } });
+    expect(p.data.exercises!.ex).toMatchObject({ best: 100, bestMode: 'plan', bestTime: 8000 });
+  });
 });

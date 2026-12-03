@@ -1559,6 +1559,10 @@ td.num {
   color: var(--muted);
 }
 
+tr.me-row {
+  background: var(--accent-soft);
+}
+
 tr.clickable {
   cursor: pointer;
 }

@@ -11,6 +11,7 @@ import {
   type AdminUser,
   type Ban,
   type GuestVisit,
+  type LeaderboardEntry,
   type Me,
   type TargetType,
 } from './cloud/api';
@@ -24,6 +25,7 @@ import { renderAdminDetail, renderAdminList, type AdminActions } from './ui/admi
 import { renderDashboard } from './ui/dashboard';
 import { ExamView } from './ui/exam';
 import { ExercisesView } from './ui/exercises';
+import { renderLeaderboard } from './ui/leaderboard';
 import { createKeybar } from './ui/keybar';
 import { el, renderPanel } from './ui/panel';
 import { CliTerminal } from './ui/terminal';
@@ -36,8 +38,8 @@ interface Slot {
   pane?: HTMLElement;
 }
 
-type View = 'console' | 'exercises' | 'exam' | 'progress' | 'admin';
-const VIEWS: View[] = ['console', 'exercises', 'exam', 'progress', 'admin'];
+type View = 'console' | 'exercises' | 'exam' | 'progress' | 'leaderboard' | 'admin';
+const VIEWS: View[] = ['console', 'exercises', 'exam', 'progress', 'leaderboard', 'admin'];
 type SyncState = 'sync' | 'ok' | 'offline' | 'local' | 'guest' | 'merged';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -120,6 +122,7 @@ function setView(next: View): void {
     exercises!.renderList();
     exercises!.focus();
   }
+  if (next === 'leaderboard') void loadLeaderboard();
   if (next === 'exam') exam!.focus();
   if (next === 'admin') void loadAdmin();
   saveRoute();
@@ -211,19 +214,23 @@ function renderUser(state: SyncState): void {
 let applyingRemote = false;
 let pushTimer: number | undefined;
 
+async function pushNow(): Promise<void> {
+  window.clearTimeout(pushTimer);
+  pushTimer = undefined;
+  try {
+    await api.putProgress(progress.data);
+    renderUser('ok');
+  } catch (e) {
+    if (e instanceof BannedError) return endSession(BANNED_MESSAGE);
+    if (e instanceof AuthError) return expireSession();
+    renderUser('offline');
+  }
+}
+
 function schedulePush(): void {
   if (applyingRemote || !me || guest) return;
   window.clearTimeout(pushTimer);
-  pushTimer = window.setTimeout(async () => {
-    try {
-      await api.putProgress(progress.data);
-      renderUser('ok');
-    } catch (e) {
-      if (e instanceof BannedError) return endSession(BANNED_MESSAGE);
-      if (e instanceof AuthError) return expireSession();
-      renderUser('offline');
-    }
-  }, 1500);
+  pushTimer = window.setTimeout(() => void pushNow(), 1500);
 }
 
 function expireSession(): void {
@@ -348,6 +355,32 @@ async function connect(): Promise<void> {
     if (e instanceof BannedError) return endSession(BANNED_MESSAGE);
     if (e instanceof AuthError) return expireSession();
     renderUser('offline');
+  }
+}
+
+/* ---------- Classement ---------- */
+
+let leaderboardEntries: LeaderboardEntry[] = [];
+
+async function loadLeaderboard(): Promise<void> {
+  const body = $('#leaderboard-body');
+  const status = $('#leaderboard-status');
+  if (!me) {
+    status.textContent = 'Connecte-toi avec Discord pour apparaître au classement.';
+    body.replaceChildren();
+    return;
+  }
+  status.textContent = 'Chargement…';
+  try {
+    if (pushTimer !== undefined) await pushNow();
+    leaderboardEntries = (await api.leaderboard()).entries;
+    status.textContent = `Mis à jour à ${new Date().toLocaleTimeString('fr-FR')}.`;
+    renderLeaderboard(body, leaderboardEntries, me.id);
+  } catch (e) {
+    if (e instanceof BannedError) return endSession(BANNED_MESSAGE);
+    if (e instanceof AuthError) return expireSession();
+    status.textContent = 'Impossible de charger le classement (serveur injoignable).';
+    body.replaceChildren();
   }
 }
 
@@ -493,6 +526,7 @@ function startApp(asGuest = false): void {
   $('#console-keys').replaceWith(createKeybar(() => active.term));
   for (const i of levelInputs) i.addEventListener('change', () => setLevel(i.value as Level));
   for (const b of navButtons) b.addEventListener('click', () => setView(b.dataset.view as View));
+  $('#leaderboard-refresh').addEventListener('click', () => void loadLeaderboard());
   $('#admin-refresh').addEventListener('click', () => void loadAdmin());
 
   progress.onChange(() => {

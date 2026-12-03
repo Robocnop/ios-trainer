@@ -15,6 +15,11 @@ export type ExerciseStatus = 'nouveau' | 'reussi' | 'echoue';
 
 export type ExamMode = 'plan' | 'libre';
 
+export interface ModeBest {
+  score: number;
+  time: number;
+}
+
 export interface ExerciseRecord {
   status: 'reussi' | 'echoue';
   attempts: number;
@@ -22,6 +27,7 @@ export interface ExerciseRecord {
   best?: number;
   bestMode?: ExamMode;
   bestTime?: number;
+  bestByMode?: Partial<Record<ExamMode, ModeBest>>;
   lastScore?: number;
 }
 
@@ -209,6 +215,11 @@ export class Progress {
       rec.best = result.score;
       rec.bestMode = result.mode;
       rec.bestTime = result.timeMs;
+    }
+    const byMode = (rec.bestByMode = { ...rec.bestByMode });
+    const prev = byMode[result.mode];
+    if (!prev || result.score > prev.score || (result.score === prev.score && result.timeMs < prev.time)) {
+      byMode[result.mode] = { score: result.score, time: result.timeMs };
     }
     this.save();
   }
