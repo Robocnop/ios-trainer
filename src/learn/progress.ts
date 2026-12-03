@@ -47,7 +47,7 @@ export function expiringStore(
   prefix: string,
   ttl: number,
   now: () => number = Date.now,
-): KeyValueStore & { expiresAt(key: string): number | null } {
+): KeyValueStore & Pick<Storage, 'removeItem'> & { expiresAt(key: string): number | null } {
   const read = (key: string): { expiresAt: number; value: string } | null => {
     const raw = store.getItem(prefix + key);
     if (!raw) return null;
@@ -68,6 +68,7 @@ export function expiringStore(
       const expiresAt = read(key)?.expiresAt ?? now() + ttl;
       store.setItem(prefix + key, JSON.stringify({ expiresAt, value }));
     },
+    removeItem: (key) => store.removeItem(prefix + key),
     expiresAt: (key) => read(key)?.expiresAt ?? null,
   };
 }
@@ -197,6 +198,43 @@ export class Progress {
   replace(data: unknown): void {
     if (!isProgressData(data)) throw new Error('Progression invalide');
     this.data = data;
+    this.save();
+  }
+
+  /**
+   * Ajoute une autre progression (celle d'un invité) à celle-ci : compteurs additionnés,
+   * meilleure boîte conservée, un exercice réussi d'un côté reste réussi. Le niveau ne change pas.
+   */
+  merge(data: unknown): void {
+    if (!isProgressData(data)) throw new Error('Progression invalide');
+    for (const [id, theirs] of Object.entries(data.commands)) {
+      const mine = this.data.commands[id];
+      if (!mine) {
+        this.data.commands[id] = { ...theirs };
+        continue;
+      }
+      const best = theirs.box > mine.box ? theirs : mine;
+      this.data.commands[id] = {
+        box: best.box,
+        next: best.next,
+        ok: mine.ok + theirs.ok,
+        helped: mine.helped + theirs.helped,
+        errors: mine.errors + theirs.errors,
+        last: Math.max(mine.last, theirs.last),
+        lastError: Math.max(mine.lastError, theirs.lastError),
+      };
+    }
+    for (const [id, theirs] of Object.entries(data.exercises ?? {})) {
+      const all = (this.data.exercises ??= {});
+      const mine = all[id];
+      all[id] = mine
+        ? {
+            status: mine.status === 'reussi' || theirs.status === 'reussi' ? 'reussi' : 'echoue',
+            attempts: mine.attempts + theirs.attempts,
+            at: Math.max(mine.at, theirs.at),
+          }
+        : { ...theirs };
+    }
     this.save();
   }
 

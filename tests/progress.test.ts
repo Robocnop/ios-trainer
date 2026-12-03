@@ -95,6 +95,28 @@ describe('maîtrise par commande (Leitner)', () => {
     expect(base.m.size).toBe(0);
   });
 
+  it('fusionne la progression invité dans celle du compte', () => {
+    const c = clock();
+    const account = new Progress(null, c.now);
+    account.level = 'examen';
+    account.recordSuccess('enable', false);
+    account.recordExercise('f-enable', true);
+    account.recordExercise('t-nat', false);
+    const guestP = new Progress(null, c.now);
+    guestP.recordSuccess('enable', false);
+    guestP.recordSuccess('ip-route', true);
+    guestP.recordExercise('f-enable', false);
+    guestP.recordExercise('t-nat', true);
+    account.merge(guestP.data);
+    expect(account.level).toBe('examen');
+    expect(account.get('enable')!.ok).toBe(2);
+    expect(account.get('ip-route')!.helped).toBe(1);
+    expect(account.exerciseStatus('f-enable')).toBe('reussi');
+    expect(account.exerciseStatus('t-nat')).toBe('reussi');
+    expect(account.data.exercises!['t-nat'].attempts).toBe(2);
+    expect(() => account.merge({ version: 2 })).toThrow();
+  });
+
   it('un stockage corrompu repart de zéro sans planter', () => {
     const store = memoryStore();
     store.setItem(STORAGE_KEY, '{pas du json');

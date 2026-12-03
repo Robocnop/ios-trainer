@@ -36,7 +36,7 @@ interface Slot {
 }
 
 type View = 'console' | 'exercises' | 'progress' | 'admin';
-type SyncState = 'sync' | 'ok' | 'offline' | 'local' | 'guest';
+type SyncState = 'sync' | 'ok' | 'offline' | 'local' | 'guest' | 'merged';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -50,6 +50,7 @@ function storage(): Storage | null {
 
 // Créés au démarrage : en invité, la progression reste sur l'appareil 24 h puis est effacée.
 const GUEST_TTL = 24 * 3600 * 1000;
+const GUEST_PREFIX = 'ios-trainer:guest:';
 let progress: Progress;
 let coach: Coach;
 let me: Me | null = null;
@@ -165,6 +166,7 @@ function renderUser(state: SyncState): void {
   const labels: Record<SyncState, string> = {
     sync: 'Synchronisation…',
     ok: 'Progression enregistrée',
+    merged: 'Progression invité ajoutée à ton compte',
     offline: 'Hors ligne — enregistrée sur cet appareil',
     local: 'Mode local (sans compte)',
     guest: 'Invité — progression gardée 24 h',
@@ -285,6 +287,34 @@ function startHeartbeat(): void {
   });
 }
 
+const guestStore = () => {
+  const store = storage();
+  return store ? expiringStore(store, GUEST_PREFIX, GUEST_TTL) : null;
+};
+
+/**
+ * Ajoute au compte la progression invité encore valide sur cet appareil. Elle n'est effacée
+ * qu'une fois le compte enregistré sur le serveur : un échec réseau la refusionnera au prochain essai.
+ */
+function mergeGuestProgress(): boolean {
+  try {
+    const raw = guestStore()?.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    applyingRemote = true;
+    try {
+      progress.merge(JSON.parse(raw));
+    } finally {
+      applyingRemote = false;
+    }
+    setLevel(progress.level);
+    exercises?.renderList();
+    if (view === 'progress') renderDashboard(dashboard, progress);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function connect(): Promise<void> {
   renderUser('sync');
   try {
@@ -303,10 +333,11 @@ async function connect(): Promise<void> {
       setLevel(progress.level);
       exercises?.renderList();
       if (view === 'progress') renderDashboard(dashboard, progress);
-    } else {
-      await api.putProgress(progress.data);
     }
-    renderUser('ok');
+    const merged = mergeGuestProgress();
+    if (merged || !remote.data) await api.putProgress(progress.data);
+    if (merged) guestStore()?.removeItem(STORAGE_KEY);
+    renderUser(merged ? 'merged' : 'ok');
     startHeartbeat();
   } catch (e) {
     if (e instanceof BannedError) return endSession(BANNED_MESSAGE);
@@ -423,15 +454,13 @@ async function startGuest(): Promise<void> {
 let guestExpiry: number | null = null;
 
 function guestStorage(): ReturnType<typeof expiringStore> | null {
-  const store = storage();
-  if (!store) return null;
-  const guestStore = expiringStore(store, 'ios-trainer:guest:', GUEST_TTL);
+  const store = guestStore();
   try {
-    guestExpiry = guestStore.expiresAt(STORAGE_KEY);
+    guestExpiry = store?.expiresAt(STORAGE_KEY) ?? null;
   } catch {
     guestExpiry = null;
   }
-  return guestStore;
+  return store;
 }
 
 function startApp(asGuest = false): void {
