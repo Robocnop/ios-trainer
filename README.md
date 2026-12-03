@@ -13,8 +13,13 @@ On tape les commandes dans une vraie console IOS simulée (prompts, abréviation
 | **Console libre** | Un routeur 2911 et un switch 2960 vierges, avec les modes IOS, `do`, `no`, Ctrl+Z, l'historique et `--More--`. |
 | **3 niveaux d'aide** | *Guidé* (Tab, `?` et suggestion grise), *Entraînement* (comme dans Packet Tracer), *Examen* (aucune aide). |
 | **Maîtrise par commande** | Répétition espacée (boîtes de Leitner). L'aide disparaît pour une commande maîtrisée et revient après une erreur. |
-| **51 exercices** | 34 flash, 8 configurations, 6 dépannages et 3 scénarios avec topologie cliquable. Tous sont validés sur l'état final des équipements, pas sur le texte tapé. |
+| **51 exercices** | 34 flash, 8 configurations, 6 dépannages et 3 scénarios avec topologie cliquable (icônes dessinées dans l'esprit de Packet Tracer). Tous sont validés sur l'état final des équipements, pas sur le texte tapé. |
 | **Simulation réseau** | Liens, VLAN et trunk, sous-interfaces 802.1Q, routage statique, NAT overload, ping de bout en bout. |
+| **2 modes par exercice** | *Avec plan* (objectifs cochés en direct) ou *Sans plan* (consigne seule, chrono, copie notée sur 100 à la remise). |
+| **Examens** | *Situationnel* (sujet aléatoire, plan d'adressage imposé) et *Au résultat* (cahier des charges fonctionnel : adresses, noms, VLAN et ACL libres, seul le fonctionnement réel est noté). PC configurables comme dans Packet Tracer (IP, masque, passerelle). |
+| **Export PDF** | Rapport d'examen imprimable : note, schéma dans l'état final, exigences acquises ou non, configuration de l'élève et proposition de solution. |
+| **Classement** | Points par exercice noté (sans plan = points pleins, avec plan = moitié), calculés côté serveur, pour les comptes Discord. |
+| **Membres APM** | Les pages du cours PDF ne s'affichent que pour les membres de l'APM (question posée à la connexion, modifiable ensuite). |
 | **Progression** | Tableau de bord par thème du cours, synchronisé sur le compte Discord, avec export et import JSON. |
 | **Administration** | Liste des utilisateurs et de leur progression, journal des visites invité (IP, pays, navigateur) et modération (expulsion, message système, bannissement d’IP), réservée aux comptes admin. |
 | **Mobile et PWA** | Mise en page téléphone, barre de touches tactiles (Tab, `?`, flèches, Ctrl+Z), installable et utilisable hors ligne. |
@@ -47,6 +52,7 @@ npm run build    # site statique dans dist/
 - **Configuration du site** : `.env.production` (`VITE_DISCORD_CLIENT_ID`, `VITE_API_URL`). Ces valeurs sont publiques.
 
 📘 **[Documentation technique](DOCUMENTATION.md)** : architecture, ajout de commandes et d'exercices, déploiement, administration.
+📝 **[Journal des changements](CHANGELOG.md)** : ce qui a été ajouté ou corrigé, version par version.
 
 Le PDF du cours n'est pas publié. Pour travailler sur le contenu, place-le localement dans `docs/` (dossier ignoré par git).
 
