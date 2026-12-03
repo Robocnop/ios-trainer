@@ -1,47 +1,79 @@
 import { EXAM_TOPICS, generateExam, randomSeed, type ExamSubject, type TopicId } from '../exam/generator';
 import { gradeExam, type CompetenceResult } from '../exam/grade';
+import { generateResultExam, gradeResult, RESULT_TOPICS, resultScore, type RequirementResult, type ResultSubject, type Solution } from '../exam/result';
+import { formatTime } from '../exercises/score';
 import { buildWorld, type World } from '../exercises/world';
 import { Coach } from '../learn/coach';
 import { Progress } from '../learn/progress';
+import { PcHost } from '../engine/network';
 import { createKeybar } from './keybar';
+import { renderPcPanel } from './pcpanel';
 import { renderMarkdown } from './markdown';
 import { el } from './panel';
 import { CliTerminal } from './terminal';
 import { renderTopology } from './topology';
 
 const TOPICS_KEY = 'ios-trainer:exam-topics';
+const KIND_KEY = 'ios-trainer:exam-kind';
+/** Identifiant stable de l'examen au résultat dans la progression (classement). */
+export const RESULT_EXAM_ID = 'resultat';
+
+type ExamKind = 'situationnel' | 'resultat';
 
 interface Run {
-  subject: ExamSubject;
+  kind: ExamKind;
+  seed: number;
+  subject?: ExamSubject;
+  rsub?: ResultSubject;
   world: World;
   terms: Map<string, CliTerminal>;
   panes: Map<string, HTMLElement>;
   selected: string;
   started: number;
   results: CompetenceResult[] | null;
-  dom: { topology: HTMLElement; tabs: HTMLElement; host: HTMLElement; side: HTMLElement; subject: HTMLElement; timer: HTMLElement | null };
+  rresults: RequirementResult[] | null;
+  elapsed: number;
+  counted: boolean;
+  dom: {
+    topology: HTMLElement;
+    pc: HTMLElement;
+    tabs: HTMLElement;
+    host: HTMLElement;
+    side: HTMLElement;
+    subject: HTMLElement;
+    timer: HTMLElement | null;
+  };
 }
 
 /**
- * Examen situationnel : choix des thèmes, sujet tiré au hasard, remise de copie et notation
- * acquis / non acquis. L'aide est celle de Packet Tracer (Tab et ?), quel que soit le niveau choisi.
+ * Examens : choix du type (situationnel avec plan imposé, ou au résultat), des thèmes, sujet tiré au hasard,
+ * remise de copie et notation. L'aide est celle de Packet Tracer (Tab et ?), quel que soit le niveau choisi.
  */
 export class ExamView {
   private run: Run | null = null;
   private topics: Set<TopicId>;
+  private kind: ExamKind = 'situationnel';
   private timer: number | undefined;
   // Progression jetable : l'examen n'influence pas la maîtrise des commandes.
   private readonly coach = new Coach(new Progress(null));
 
-  constructor(private readonly root: HTMLElement) {
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly progress?: Progress,
+  ) {
     this.coach.progress.level = 'entrainement';
     this.topics = new Set(this.loadTopics());
+    try {
+      if (localStorage.getItem(KIND_KEY) === 'resultat') this.kind = 'resultat';
+    } catch {
+      /* stockage indisponible */
+    }
     this.renderSetup();
   }
 
   /** Un examen est commencé mais pas encore remis. */
   get inProgress(): boolean {
-    return !!this.run && !this.run.results;
+    return !!this.run && !this.run.results && !this.run.rresults;
   }
 
   focus(): void {
@@ -74,21 +106,50 @@ export class ExamView {
     }
   }
 
+  private setKind(kind: ExamKind): void {
+    this.kind = kind;
+    try {
+      localStorage.setItem(KIND_KEY, kind);
+    } catch {
+      /* stockage indisponible */
+    }
+    this.renderSetup();
+  }
+
   private renderSetup(): void {
     this.stop();
+    const result = this.kind === 'resultat';
+    const available = result ? RESULT_TOPICS : EXAM_TOPICS;
+    const chosen = () => available.filter((t) => this.topics.has(t.id));
     const count = el('span', { class: 'count' });
     const start = el('button', { class: 'btn btn-primary', text: 'Lancer l’examen' });
     start.type = 'button';
     const boxes: HTMLInputElement[] = [];
     const sync = () => {
-      count.textContent = `${this.topics.size}/${EXAM_TOPICS.length}`;
-      start.disabled = this.topics.size === 0;
+      count.textContent = `${chosen().length}/${available.length}`;
+      start.disabled = chosen().length === 0;
       for (const b of boxes) b.checked = this.topics.has(b.value as TopicId);
       this.saveTopics();
     };
 
+    const kinds: [ExamKind, string, string][] = [
+      ['situationnel', 'Situationnel (plan imposé)', 'Adresses, noms et VLANs sont donnés : tu configures exactement ce qui est demandé.'],
+      ['resultat', 'Au résultat (libre)', 'Seul un cahier des charges fonctionnel est donné : tu choisis adresses, noms et VLANs.'],
+    ];
+    const kindSwitch = el('div', { class: 'segmented exam-kind' });
+    kindSwitch.setAttribute('role', 'group');
+    kindSwitch.setAttribute('aria-label', 'Type d’examen');
+    for (const [kind, label, hint] of kinds) {
+      const b = el('button', { text: label });
+      b.type = 'button';
+      b.title = hint;
+      b.setAttribute('aria-selected', String(kind === this.kind));
+      b.addEventListener('click', () => kind !== this.kind && this.setKind(kind));
+      kindSwitch.append(b);
+    }
+
     const grid = el('div', { class: 'topic-grid' });
-    for (const t of EXAM_TOPICS) {
+    for (const t of available) {
       const box = el('input');
       box.type = 'checkbox';
       box.value = t.id;
@@ -101,11 +162,11 @@ export class ExamView {
       grid.append(el('label', { class: 'topic' }, box, el('span', {}, el('b', { text: t.label }), el('small', { text: t.detail }))));
     }
     const all = this.button('Tout cocher', 'btn-ghost', () => {
-      this.topics = new Set(EXAM_TOPICS.map((t) => t.id));
+      for (const t of available) this.topics.add(t.id);
       sync();
     });
     const none = this.button('Tout décocher', 'btn-ghost', () => {
-      this.topics.clear();
+      for (const t of available) this.topics.delete(t.id);
       sync();
     });
 
@@ -119,6 +180,22 @@ export class ExamView {
       this.start(seed >= 1 ? seed : randomSeed());
     });
 
+    const rules = result
+      ? [
+          '- le sujet ne donne que la topologie câblée et un **cahier des charges** : adresses IP, masques, noms, numéros de VLAN et d’ACL sont **libres**',
+          '- clique sur un PC de la topologie pour régler son adresse, son masque et sa passerelle (comme dans Packet Tracer)',
+          '- rien n’est corrigé en direct : à la remise, chaque exigence est vérifiée sur le **fonctionnement réel** (pings, VLANs, NAT…) et notée acquise ou non',
+          '- la note est la proportion d’exigences acquises, sur 100 ; une proposition de solution (un exemple parmi d’autres) est montrée après la remise',
+          '- aide **comme dans Packet Tracer** : `Tab` et `?` disponibles, aucune suggestion',
+          '- seul un examen **complet** (tous les thèmes) compte pour le classement ; ta progression sur les commandes n’est pas modifiée',
+        ]
+      : [
+          '- aide **comme dans Packet Tracer** : `Tab` et `?` disponibles, aucune suggestion, quel que soit le niveau choisi à gauche',
+          '- rien n’est vérifié pendant l’examen : n’oublie ni les `no shutdown`, ni la sauvegarde (`write memory`) si elle est demandée',
+          '- chaque compétence est **acquise** seulement si tous ses critères sont remplis',
+          '- l’examen ne modifie pas ta progression sur les commandes',
+        ];
+
     this.root.replaceChildren(
       el(
         'div',
@@ -129,37 +206,30 @@ export class ExamView {
           el(
             'div',
             {},
-            el('h1', { text: 'Examen situationnel' }),
+            el('h1', { text: result ? 'Examen au résultat' : 'Examen situationnel' }),
             el('p', {
               class: 'muted',
-              text: 'Un sujet complet tiré au hasard : topologie, plan d’adressage et cahier des charges changent à chaque fois. Configure tout, puis remets ta copie pour savoir ce qui est acquis ou non.',
+              text: result
+                ? 'Un cahier des charges fonctionnel tiré au hasard, sans valeur imposée : tu choisis ta propre configuration, seul le résultat final est noté.'
+                : 'Un sujet complet tiré au hasard : topologie, plan d’adressage et cahier des charges changent à chaque fois. Configure tout, puis remets ta copie pour savoir ce qui est acquis ou non.',
             }),
           ),
         ),
+        kindSwitch,
         el(
           'section',
           { class: 'card' },
           el('header', { class: 'card-head' }, el('h3', { text: 'Ce qui peut tomber' }), count),
           el('p', {
             class: 'muted small',
-            text: 'Coche tout pour un examen global, ou quelques thèmes pour t’entraîner de façon ciblée. Ce qui est exclu mais indispensable au réseau sera déjà configuré.',
+            text: result
+              ? 'Coche tout pour un examen global, ou quelques thèmes pour t’entraîner de façon ciblée. Le thème « Vérifications » n’existe pas ici : seul le résultat compte.'
+              : 'Coche tout pour un examen global, ou quelques thèmes pour t’entraîner de façon ciblée. Ce qui est exclu mais indispensable au réseau sera déjà configuré.',
           }),
           el('div', { class: 'actions' }, all, none),
           grid,
         ),
-        el(
-          'section',
-          { class: 'card' },
-          el('h3', { text: 'Déroulement' }),
-          renderMarkdown(
-            [
-              '- aide **comme dans Packet Tracer** : `Tab` et `?` disponibles, aucune suggestion, quel que soit le niveau choisi à gauche',
-              '- rien n’est vérifié pendant l’examen : n’oublie ni les `no shutdown`, ni la sauvegarde (`write memory`) si elle est demandée',
-              '- chaque compétence est **acquise** seulement si tous ses critères sont remplis',
-              '- l’examen ne modifie pas ta progression sur les commandes',
-            ].join('\n'),
-          ),
-        ),
+        el('section', { class: 'card' }, el('h3', { text: 'Déroulement' }), renderMarkdown(rules.join('\n'))),
         el('div', { class: 'actions exam-start' }, el('label', { class: 'seed-label' }, el('span', { text: 'N° de sujet' }), seedInput), start),
       ),
     );
@@ -170,10 +240,14 @@ export class ExamView {
 
   private start(seed: number): void {
     this.stop();
-    const subject = generateExam([...this.topics], seed);
-    const world = buildWorld(subject.exercise);
+    const result = this.kind === 'resultat';
+    const subject = result ? undefined : generateExam([...this.topics], seed);
+    const rsub = result ? generateResultExam([...this.topics], seed) : undefined;
+    const exercise = (subject?.exercise ?? rsub?.exercise)!;
+    const world = buildWorld(exercise);
     const cli = world.specs.filter((s) => s.kind !== 'pc' && !s.verrouille);
-    const n = subject.topics.length;
+    const n = (subject?.topics ?? rsub!.topics).length;
+    const total = result ? RESULT_TOPICS.length : EXAM_TOPICS.length;
 
     const head = el(
       'header',
@@ -181,15 +255,16 @@ export class ExamView {
       el(
         'div',
         { class: 'chips' },
-        el('span', { class: 'tag tag-examen', text: 'Examen situationnel' }),
+        el('span', { class: 'tag tag-examen', text: result ? 'Examen au résultat' : 'Examen situationnel' }),
         el('span', { class: 'tag', text: `Sujet n° ${seed}` }),
         el('span', { class: 'tag tag-source', text: 'Aide : Packet Tracer' }),
       ),
-      el('h2', { text: `${n === EXAM_TOPICS.length ? 'Examen complet' : 'Examen ciblé'} — ${n} thème${n > 1 ? 's' : ''}` }),
+      el('h2', { text: `${n === total ? 'Examen complet' : 'Examen ciblé'} — ${n} thème${n > 1 ? 's' : ''}` }),
     );
     // L'énoncé est long : il reste à côté de la CLI, dans une colonne qui défile à part.
-    const subjectCard = el('section', { class: 'card exam-subject' }, el('h3', { text: 'Sujet' }), renderMarkdown(subject.exercise.consigne, 'consigne'));
+    const subjectCard = el('section', { class: 'card exam-subject' }, el('h3', { text: 'Sujet' }), renderMarkdown(exercise.consigne, 'consigne'));
     const topology = el('div', { class: 'topology-host' });
+    const pcHost = el('div', { class: 'pc-host' });
     const tabs = el('div', { class: 'pt-tabs' });
     const host = el('div', { class: 'terminal-host' });
     const windowEl = el(
@@ -205,20 +280,26 @@ export class ExamView {
       ),
     );
     const side = el('aside', { class: 'ex-side' });
-    this.root.replaceChildren(el('div', { class: 'ex-work' }, head, el('div', { class: 'ex-grid exam-grid' }, el('div', { class: 'ex-main' }, topology, windowEl), side)));
+    this.root.replaceChildren(el('div', { class: 'ex-work' }, head, el('div', { class: 'ex-grid exam-grid' }, el('div', { class: 'ex-main' }, topology, pcHost, windowEl), side)));
 
     this.run = {
+      kind: this.kind,
+      seed,
       subject,
+      rsub,
       world,
       terms: new Map(),
       panes: new Map(),
       selected: cli[0].id,
       started: Date.now(),
       results: null,
-      dom: { topology, tabs, host, side, subject: subjectCard, timer: null },
+      rresults: null,
+      elapsed: 0,
+      counted: false,
+      dom: { topology, pc: pcHost, tabs, host, side, subject: subjectCard, timer: null },
     };
     for (const s of cli) {
-      const b = el('button', { class: 'pt-tab', text: world.sessions.get(s.id)!.device.hostname });
+      const b = el('button', { class: 'pt-tab', text: this.tabLabel(world, s.id) });
       b.type = 'button';
       b.dataset.id = s.id;
       b.addEventListener('click', () => this.select(s.id));
@@ -246,16 +327,30 @@ export class ExamView {
     this.focus();
   }
 
+  /** Dans l'examen au résultat, les routeurs gardent d'abord leur nom par défaut : on affiche aussi leur identifiant. */
+  private tabLabel(world: World, id: string): string {
+    const name = world.sessions.get(id)!.device.hostname;
+    return this.kind === 'resultat' && name !== id ? `${id} · ${name}` : name;
+  }
+
   private renderTopology(): void {
     const r = this.run!;
-    renderTopology(r.dom.topology, r.world, r.selected, (id) => this.select(id));
+    const editable = r.kind === 'resultat' && !r.rresults;
+    renderTopology(r.dom.topology, r.world, r.selected, (id) => this.select(id), editable ? (id) => this.openPc(id) : undefined);
+  }
+
+  private openPc(id: string): void {
+    const r = this.run!;
+    const pc = r.world.nodes.get(id);
+    if (!(pc instanceof PcHost)) return;
+    renderPcPanel(r.dom.pc, id, pc, () => this.renderTopology(), () => r.dom.pc.replaceChildren());
   }
 
   private afterCommand(): void {
     const r = this.run!;
     this.renderTopology();
     for (const t of r.dom.tabs.querySelectorAll<HTMLButtonElement>('.pt-tab')) {
-      t.textContent = r.world.sessions.get(t.dataset.id!)!.device.hostname;
+      t.textContent = this.tabLabel(r.world, t.dataset.id!);
     }
   }
 
@@ -276,7 +371,17 @@ export class ExamView {
     const r = this.run!;
     if (!confirm('Remettre ta copie ? La configuration sera notée dans son état actuel.')) return;
     window.clearInterval(this.timer);
-    r.results = gradeExam(r.subject, r.world);
+    r.elapsed = Date.now() - r.started;
+    if (r.rsub) {
+      r.rresults = gradeResult(r.rsub, r.world);
+      r.dom.pc.replaceChildren();
+      this.renderTopology();
+      // Seul l'examen complet compte au classement : un sujet ciblé est trop facile à réussir à 100.
+      r.counted = r.rsub.topics.length === RESULT_TOPICS.length && !!this.progress;
+      if (r.counted) this.progress!.recordExam(RESULT_EXAM_ID, { score: resultScore(r.rresults), mode: 'libre', timeMs: r.elapsed });
+    } else {
+      r.results = gradeExam(r.subject!, r.world);
+    }
     this.renderSide();
   }
 
@@ -291,6 +396,10 @@ export class ExamView {
 
   private renderSide(): void {
     const r = this.run!;
+    if (r.rsub) {
+      this.renderResultSide(r, r.rsub);
+      return;
+    }
     if (!r.results) {
       const timer = el('strong', { class: 'exam-timer' });
       r.dom.timer = timer;
@@ -302,7 +411,7 @@ export class ExamView {
           el('header', { class: 'card-head' }, el('h3', { text: 'Ta copie' }), timer),
           el('p', {
             class: 'muted small',
-            text: `${r.subject.criteria.length} critères seront vérifiés à la remise, sur l’état réel des équipements. Pense à tout : no shutdown, sauvegarde, vérifications…`,
+            text: `${r.subject!.criteria.length} critères seront vérifiés à la remise, sur l’état réel des équipements. Pense à tout : no shutdown, sauvegarde, vérifications…`,
           }),
           el(
             'div',
@@ -329,7 +438,7 @@ export class ExamView {
       'section',
       { class: `card result ${allOk ? 'result-ok' : 'result-ko'}` },
       el('h3', { text: allOk ? 'Tout est acquis' : `${acquired} / ${results.length} compétences acquises` }),
-      el('p', { class: 'muted small', text: `${all.filter((c) => c.ok).length} critères remplis sur ${all.length} · ${minutes} min · sujet n° ${r.subject.seed}` }),
+      el('p', { class: 'muted small', text: `${all.filter((c) => c.ok).length} critères remplis sur ${all.length} · ${minutes} min · sujet n° ${r.seed}` }),
     );
 
     const list = el('div', { class: 'competences' });
@@ -352,7 +461,7 @@ export class ExamView {
     }
 
     const correction = el('details', { class: 'card exam-correction' }, el('summary', { text: 'Voir la correction' }));
-    for (const [dev, lines] of Object.entries(r.subject.correction)) {
+    for (const [dev, lines] of Object.entries(r.subject!.correction)) {
       correction.append(el('p', { class: 'small strong', text: dev }), el('pre', { class: 'solution', text: lines.join('\n') }));
     }
 
@@ -364,7 +473,88 @@ export class ExamView {
         'div',
         { class: 'actions' },
         this.button('Nouveau sujet', 'btn-primary', () => this.start(randomSeed())),
-        this.button('Refaire ce sujet', '', () => this.start(r.subject.seed)),
+        this.button('Refaire ce sujet', '', () => this.start(r.seed)),
+        this.button('Changer les thèmes', 'btn-ghost', () => this.renderSetup()),
+      ),
+      r.dom.subject,
+    );
+  }
+  private renderResultSide(r: Run, rsub: ResultSubject): void {
+    if (!r.rresults) {
+      const timer = el('strong', { class: 'exam-timer' });
+      r.dom.timer = timer;
+      this.tick();
+      r.dom.side.replaceChildren(
+        el(
+          'section',
+          { class: 'card' },
+          el('header', { class: 'card-head' }, el('h3', { text: 'Ta copie' }), timer),
+          el('p', {
+            class: 'muted small',
+            text: `${rsub.requirements.length} exigences seront vérifiées à la remise, sur le fonctionnement réel du réseau. Rien n’est corrigé en direct : teste toi-même avec des ping.`,
+          }),
+          el(
+            'div',
+            { class: 'actions' },
+            this.button('Rendre ma copie', 'btn-primary', () => this.submit()),
+            this.button('Abandonner', 'btn-ghost', () => {
+              if (confirm('Abandonner cet examen ? Ta configuration sera perdue.')) this.renderSetup();
+            }),
+          ),
+        ),
+        r.dom.subject,
+      );
+      return;
+    }
+
+    r.dom.timer = null;
+    const results = r.rresults;
+    const score = resultScore(results);
+    const ok = results.filter((x) => x.ok).length;
+    const summary = el(
+      'section',
+      { class: `card result ${score === 100 ? 'result-ok' : 'result-ko'}` },
+      el('h3', { text: `Note : ${score} / 100` }),
+      el('p', {
+        class: 'muted small',
+        text: `${ok} exigence${ok > 1 ? 's' : ''} acquise${ok > 1 ? 's' : ''} sur ${results.length} · ${formatTime(r.elapsed)} · sujet n° ${r.seed}`,
+      }),
+      el('p', {
+        class: 'muted small',
+        text: r.counted
+          ? 'Résultat enregistré (le meilleur score est conservé pour le classement).'
+          : 'Examen ciblé : non compté au classement (seul l’examen complet l’est).',
+      }),
+    );
+
+    const ul = el('ul', { class: 'objectives' });
+    for (const x of results) {
+      const text = el('span', {}, x.texte);
+      if (x.manque) text.append(el('small', { class: 'missing', text: `Manque : ${x.manque}` }));
+      ul.append(el('li', { class: x.ok ? 'ok' : 'ko' }, el('span', { class: 'check' }), text, el('span', { class: `verdict ${x.ok ? 'verdict-ok' : 'verdict-ko'}`, text: x.ok ? 'Acquis' : 'Non acquis' })));
+    }
+
+    const example = el('details', { class: 'card exam-correction exam-example' }, el('summary', { text: 'Proposition de solution' }));
+    example.append(
+      el('p', {
+        class: 'muted small',
+        text: 'Ceci n’est qu’UNE configuration possible parmi beaucoup d’autres : toute configuration qui satisfait le cahier des charges aurait obtenu les mêmes points (adresses, masques, noms, VLANs et numéros d’ACL sont libres).',
+      }),
+    );
+    const sol: Solution = rsub.solutions[0];
+    for (const [id, lines] of Object.entries(sol.devices)) example.append(el('p', { class: 'small strong', text: id }), el('pre', { class: 'solution', text: lines.join('\n') }));
+    const pcLines = Object.entries(sol.pcs).map(([id, p]) => `${id} : ${p.ip}  ${p.mask}  passerelle ${p.gateway ?? '(aucune)'}`);
+    example.append(el('p', { class: 'small strong', text: 'PC (IP Configuration)' }), el('pre', { class: 'solution', text: pcLines.join('\n') }));
+
+    r.dom.side.replaceChildren(
+      summary,
+      el('section', { class: 'card' }, el('h3', { text: 'Détail par exigence' }), ul),
+      example,
+      el(
+        'div',
+        { class: 'actions' },
+        this.button('Nouveau sujet', 'btn-primary', () => this.start(randomSeed())),
+        this.button('Refaire ce sujet', '', () => this.start(r.seed)),
         this.button('Changer les thèmes', 'btn-ghost', () => this.renderSetup()),
       ),
       r.dom.subject,

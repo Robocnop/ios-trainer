@@ -32,6 +32,8 @@ interface Delivery {
   ok: boolean;
   node?: string;
   src?: number;
+  /** Adresse source avant toute traduction NAT. */
+  origin?: number;
   newArp: boolean;
 }
 
@@ -163,24 +165,26 @@ export class Network {
     return best;
   }
 
-  private forward(from: string, dst: number, dryRun: boolean, scratch: Map<string, NatTranslation[]>): Delivery {
+  private forward(from: string, dst: number, dryRun: boolean, scratch: Map<string, NatTranslation[]>, local?: number): Delivery {
     const l3 = this.l3();
     const table = (id: string, d: Device) => (dryRun ? (scratch.get(id) ?? scratch.set(id, [...d.natTable]).get(id)!) : d.natTable);
     let node = from;
     let ingress: L3If | null = null;
     let src: number | null = null;
+    let origin: number | null = null;
     let target = dst;
     let newArp = false;
     for (let ttl = 0; ttl < 16; ttl++) {
       const n = this.nodes.get(node)!;
       if (n instanceof Device && ingress?.natOutside) {
-        const t = table(node, n).find((e) => e.insideGlobal === target);
+        const t = table(node, n).find((e) => e.insideGlobal === target && (local === undefined || e.insideLocal === local));
         if (t) target = t.insideLocal;
       }
-      if (l3.some((x) => x.node === node && x.ip === target)) return { ok: true, node, src: src ?? target, newArp };
+      if (l3.some((x) => x.node === node && x.ip === target)) return { ok: true, node, src: src ?? target, origin: origin ?? target, newArp };
       const r = this.route(node, target, l3);
       if (!r) return { ok: false, newArp };
       src ??= r.egress.ip;
+      origin ??= r.egress.ip;
       if (n instanceof Device && ingress?.natInside && r.egress.natOutside) {
         const rule = n.nat.find((x) => x.iface.toLowerCase() === r.egress.name.toLowerCase());
         const acl = rule ? n.acls.get(rule.list) : undefined;
@@ -208,7 +212,7 @@ export class Network {
     const req = this.forward(from, dst, dryRun, scratch);
     if (!req.ok) return { ok: false, newArp: req.newArp };
     if (req.node === from) return { ok: true, newArp: false };
-    const rep = this.forward(req.node!, req.src!, dryRun, scratch);
+    const rep = this.forward(req.node!, req.src!, dryRun, scratch, req.origin);
     return { ok: rep.ok && rep.node === from, newArp: req.newArp || rep.newArp };
   }
 

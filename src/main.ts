@@ -508,7 +508,7 @@ function startApp(asGuest = false): void {
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
   exercises = new ExercisesView($('#ex-list'), $('#ex-work'), coach, progress, saveRoute);
-  exam = new ExamView($('#exam-root'));
+  exam = new ExamView($('#exam-root'), progress);
   // Un examen en cours est perdu au rechargement : le navigateur demande confirmation.
   window.addEventListener('beforeunload', (e) => {
     if (exam?.inProgress) e.preventDefault();
