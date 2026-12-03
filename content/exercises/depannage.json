@@ -7,7 +7,7 @@
     "source": "p. 2, p. 4",
     "appareil": "router",
     "setup": ["enable", "configure terminal", "hostname R1", "interface GigabitEthernet0/0", "ip address 192.168.1.1 255.255.255.0", "end", "disable"],
-    "consigne": "Les PC du réseau 192.168.1.0/24 n'arrivent plus à joindre leur passerelle R1 (192.168.1.1). Trouve la cause avec les commandes show et corrige-la.",
+    "consigne": "Les PC du réseau `192.168.1.0/24` n'arrivent plus à joindre leur passerelle **R1** (`192.168.1.1`).\n\nTrouve la cause avec les commandes `show` et corrige-la.",
     "objectifs": [
       { "texte": "G0/0 garde 192.168.1.1/24", "check": { "type": "ifaceIp", "iface": "GigabitEthernet0/0", "ip": "192.168.1.1", "mask": "255.255.255.0" } },
       { "texte": "G0/0 est activée", "check": { "type": "ifaceUp", "iface": "GigabitEthernet0/0" } }
@@ -23,7 +23,7 @@
     "source": "p. 2",
     "appareil": "router",
     "setup": ["enable", "configure terminal", "hostname R1", "interface GigabitEthernet0/0", "ip address 192.168.1.1 255.255.0.0", "no shutdown", "end", "disable"],
-    "consigne": "Le plan d'adressage prévoit le réseau 192.168.1.0/24 pour le LAN de R1 (passerelle 192.168.1.1). Quelque chose cloche dans la configuration de G0/0 : corrige-le.",
+    "consigne": "Le plan d'adressage prévoit le réseau `192.168.1.0/24` pour le LAN de **R1** (passerelle `192.168.1.1`).\n\nQuelque chose cloche dans la configuration de `G0/0` : corrige-le.",
     "objectifs": [
       { "texte": "G0/0 en 192.168.1.1 255.255.255.0", "check": { "type": "ifaceIp", "iface": "GigabitEthernet0/0", "ip": "192.168.1.1", "mask": "255.255.255.0" } },
       { "texte": "G0/0 reste activée", "check": { "type": "ifaceUp", "iface": "GigabitEthernet0/0" } }
@@ -50,7 +50,7 @@
       "end",
       "disable"
     ],
-    "consigne": "Le réseau 192.168.2.0/24 est derrière le routeur voisin 192.168.1.2, mais R1 n'arrive pas à le joindre. Vérifie la table de routage et corrige.",
+    "consigne": "Le réseau `192.168.2.0/24` est derrière le routeur voisin `192.168.1.2`, mais **R1** n'arrive pas à le joindre.\n\nVérifie la table de routage et corrige.",
     "objectifs": [
       { "texte": "L'ancienne route via 192.168.1.3 est supprimée", "check": { "type": "noRoute", "net": "192.168.2.0", "mask": "255.255.255.0", "nextHop": "192.168.1.3" } },
       { "texte": "Route 192.168.2.0/24 via 192.168.1.2", "check": { "type": "route", "net": "192.168.2.0", "mask": "255.255.255.0", "nextHop": "192.168.1.2" } }
@@ -90,7 +90,7 @@
       "end",
       "disable"
     ],
-    "consigne": "Le LAN (192.168.1.0/24) est sur G0/0 et Internet sur G0/1. Le NAT ne traduit rien : retrouve l'erreur dans la configuration.",
+    "consigne": "- LAN (`192.168.1.0/24`) sur `G0/0`\n- Internet sur `G0/1`\n\nLe NAT ne traduit rien : retrouve l'erreur dans la configuration.",
     "objectifs": [
       { "texte": "G0/0 en ip nat inside", "check": { "type": "nat", "iface": "GigabitEthernet0/0", "side": "inside" } },
       { "texte": "G0/1 en ip nat outside", "check": { "type": "nat", "iface": "GigabitEthernet0/1", "side": "outside" } },
@@ -129,7 +129,7 @@
       "end",
       "disable"
     ],
-    "consigne": "Le PC du service Ventes branché sur Fa0/1 ne communique pas avec les autres postes du VLAN Ventes. Trouve et corrige l'erreur.",
+    "consigne": "Le PC du service Ventes branché sur `Fa0/1` ne communique pas avec les autres postes du VLAN **Ventes**.\n\nTrouve et corrige l'erreur.",
     "objectifs": [{ "texte": "Fa0/1 en accès dans le VLAN 10", "check": { "type": "access", "iface": "FastEthernet0/1", "vlan": 10 } }],
     "correction": ["enable", "show vlan brief", "configure terminal", "interface FastEthernet0/1", "switchport access vlan 10"],
     "explication": "« show vlan brief » montre Fa0/1 dans le VLAN 20 au lieu du VLAN 10 (Ventes)."
@@ -156,7 +156,7 @@
       "end",
       "disable"
     ],
-    "consigne": "Les postes du VLAN 10 (192.168.10.0/24) ne joignent pas leur passerelle 192.168.10.1, ceux du VLAN 20 fonctionnent. Corrige la configuration de R1.",
+    "consigne": "Les postes du **VLAN 10** (`192.168.10.0/24`) ne joignent pas leur passerelle `192.168.10.1`, ceux du **VLAN 20** fonctionnent.\n\nCorrige la configuration de **R1**.",
     "objectifs": [
       { "texte": "G0/0.10 en dot1Q 10", "check": { "type": "encap", "iface": "GigabitEthernet0/0.10", "vlan": 10 } },
       { "texte": "G0/0.10 garde 192.168.10.1/24", "check": { "type": "ifaceIp", "iface": "GigabitEthernet0/0.10", "ip": "192.168.10.1", "mask": "255.255.255.0" } },

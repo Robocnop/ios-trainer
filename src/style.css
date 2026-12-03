@@ -718,6 +718,37 @@ pre {
 .consigne {
   max-width: 80ch;
   font-size: 1rem;
+  line-height: 1.55;
+}
+
+.md > * + * {
+  margin-top: 8px;
+}
+
+.md ul {
+  margin: 0;
+  padding-left: 1.3em;
+}
+
+.md li + li {
+  margin-top: 3px;
+}
+
+.md li::marker {
+  color: var(--accent);
+}
+
+.md code {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-2);
+  font-size: 0.88em;
+  white-space: nowrap;
+}
+
+.md strong {
+  font-weight: 650;
 }
 
 .note {

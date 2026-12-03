@@ -7,6 +7,7 @@ import { buildWorld, correctionLines, type World } from '../exercises/world';
 import type { Coach } from '../learn/coach';
 import type { Progress } from '../learn/progress';
 import { createKeybar } from './keybar';
+import { renderMarkdown } from './markdown';
 import { el } from './panel';
 import { CliTerminal } from './terminal';
 import { renderTopology } from './topology';
@@ -42,6 +43,7 @@ export class ExercisesView {
     private readonly workEl: HTMLElement,
     private readonly coach: Coach,
     private readonly progress: Progress,
+    private readonly onOpen: () => void = () => undefined,
   ) {
     this.renderList();
     this.renderEmpty();
@@ -118,6 +120,17 @@ export class ExercisesView {
     );
   }
 
+  /** Identifiant de l'exercice ouvert, pour restaurer la page après un rafraîchissement. */
+  get currentId(): string | null {
+    return this.run?.ex.id ?? null;
+  }
+
+  openById(id: string): boolean {
+    const ex = EXERCISES.find((e) => e.id === id);
+    if (ex) this.open(ex);
+    return !!ex;
+  }
+
   refreshTerminals(): void {
     for (const t of this.run?.terms.values() ?? []) t.refresh();
   }
@@ -142,8 +155,8 @@ export class ExercisesView {
       el('span', { class: 'tag', text: themeTitle(ex.theme) }),
       el('span', { class: 'tag tag-source', text: `PDF ${ex.source}` }),
     );
-    const head = el('header', { class: 'ex-head' }, chips, el('h2', { text: ex.titre }), el('p', { class: 'consigne', text: ex.consigne }));
-    if (ex.horsCours) head.append(el('p', { class: 'note', text: ex.horsCours }));
+    const head = el('header', { class: 'ex-head' }, chips, el('h2', { text: ex.titre }), renderMarkdown(ex.consigne, 'consigne'));
+    if (ex.horsCours) head.append(renderMarkdown(ex.horsCours, 'note'));
 
     const topology = ex.type === 'scenario' ? el('div', { class: 'topology-host' }) : null;
     const tabs = el('div', { class: 'pt-tabs' });
@@ -190,6 +203,7 @@ export class ExercisesView {
     this.select(first.id);
     this.renderSide();
     this.renderList();
+    this.onOpen();
   }
 
   private select(id: string): void {

@@ -116,6 +116,45 @@ function setView(next: View): void {
     exercises!.focus();
   }
   if (next === 'admin') void loadAdmin();
+  saveRoute();
+}
+
+/* ---------- Dernière page visitée (restaurée après un rafraîchissement) ---------- */
+
+const ROUTE_KEY = 'ios-trainer:route';
+const VIEWS: View[] = ['console', 'exercises', 'progress', 'admin'];
+let pendingAdmin = false;
+
+/** Mémorise la page courante dans l'URL (#exercises/s-nat-internet) et sur l'appareil. */
+function saveRoute(): void {
+  const id = view === 'exercises' ? exercises?.currentId : null;
+  const route = id ? `${view}/${id}` : view;
+  history.replaceState(null, '', `${location.pathname}${location.search}#${route}`);
+  try {
+    storage()?.setItem(ROUTE_KEY, route);
+  } catch {
+    /* stockage indisponible : l'URL suffit */
+  }
+}
+
+function restoreRoute(): void {
+  let raw = location.hash.slice(1);
+  if (!VIEWS.includes(raw.split('/')[0] as View)) {
+    try {
+      raw = storage()?.getItem(ROUTE_KEY) ?? '';
+    } catch {
+      raw = '';
+    }
+  }
+  const [name, id] = raw.split('/') as [View, string | undefined];
+  if (name === 'exercises') {
+    setView('exercises');
+    if (id) exercises!.openById(id);
+    return;
+  }
+  // L'admin n'est accessible qu'une fois le compte vérifié par le serveur (voir connect()).
+  pendingAdmin = name === 'admin';
+  setView(name === 'progress' ? 'progress' : 'console');
 }
 
 /* ---------- Compte et synchronisation ---------- */
@@ -247,6 +286,8 @@ async function connect(): Promise<void> {
   try {
     me = await api.me();
     $('#nav-admin').classList.toggle('hidden', !me.isAdmin);
+    if (pendingAdmin && me.isAdmin && view === 'console') setView('admin');
+    pendingAdmin = false;
     const remote = await api.getProgress();
     if (remote.data) {
       applyingRemote = true;
@@ -381,7 +422,7 @@ function startApp(asGuest = false): void {
   coach = new Coach(progress);
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
-  exercises = new ExercisesView($('#ex-list'), $('#ex-work'), coach, progress);
+  exercises = new ExercisesView($('#ex-list'), $('#ex-work'), coach, progress, saveRoute);
 
   for (const slot of slots) {
     const b = document.createElement('button');
@@ -448,7 +489,7 @@ function startApp(asGuest = false): void {
 
   window.addEventListener('online', schedulePush);
   setLevel(progress.level);
-  setView('console');
+  restoreRoute();
 }
 
 function boot(): void {
