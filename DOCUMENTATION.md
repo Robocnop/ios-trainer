@@ -103,6 +103,17 @@ Onglet « Examen », type « Au résultat (libre) » (l'autre type, « Situation
 - **Classement** : un examen complet (tous les thèmes) enregistre son score avec `progress.recordExam('resultat', { mode: 'libre' })` ; le meilleur score est conservé. Un examen ciblé n'est pas compté. L'examen situationnel n'enregistre rien.
 - **Ajouter une exigence** : dans `generateResultExam`, appeler `need(thème, texte, verify)` sous la condition qui la rend pertinente. Si elle demande de la configuration, ajouter les lignes correspondantes dans `solve()` (la fonction qui produit une solution à partir d'un tirage) ; `tests/result.test.ts` vérifie alors que les deux solutions de chaque sujet obtiennent 100 et qu'une copie vide n'obtient pas 100. Une exigence ne doit dépendre d'aucune valeur choisie par l'étudiant : elle s'appuie sur l'état réel (ping, VLAN d'un port, table NAT…).
 
+### Export PDF d'un examen
+Après « Rendre ma copie » ou « Abandonner », l'écran de fin des deux types d'examen propose « Exporter en PDF ». `buildReportHtml` (`src/ui/report.ts`, fonction pure testée dans `tests/report.test.ts`) construit un document A4 à fond blanc :
+- en-tête : type d'examen, n° de sujet, thèmes, date, élève (nom Discord ou « Invité / mode local », fourni à `ExamView` par `main.ts`), niveau d'aide ;
+- résultat : note /100 et nombre d'exigences acquises (au résultat) ou compétences acquises (situationnel), temps ; bandeau « Examen abandonné » le cas échéant ;
+- schéma : clone du SVG de la topologie dans l'état final, recoloré pour l'impression ;
+- détail de la correction (✓ acquis / ✗ non acquis, ce qui manque) ;
+- configuration de l'élève (`configBody` de chaque équipement configurable, IP des PC ; le FAI préconfiguré est exclu) ;
+- proposition de solution (`solutions[0]` au résultat, correction de référence en situationnel).
+
+Tout texte saisi par l'élève passe par `escapeHtml`. `printReport` écrit le document dans une iframe cachée, donne le nom de fichier proposé (`IOS-Trainer_examen-<type>_sujet-<n>_<date>`) comme titre, puis appelle `print()` ; l'utilisateur choisit « Enregistrer au format PDF ». Aucune dépendance n'est ajoutée. Limite : la date imprimée est celle de l'export.
+
 ## 5. Déploiement
 
 ### Site (GitHub Pages)
@@ -129,6 +140,8 @@ Il faut redéployer le Worker (`npx wrangler deploy`) pour que le classement fon
   npx wrangler login      # une seule fois
   npx wrangler deploy
   ```
+- `wrangler login` ouvre une page Cloudflare dans le navigateur ; la connexion est mémorisée sur le PC. Le déploiement remplace immédiatement la version en ligne : l'ancienne reste disponible dans le tableau de bord Cloudflare (Workers > ios-trainer-api > Deployments) pour un retour arrière.
+- Le site (GitHub Pages) et le Worker se déploient séparément : un merge sur `main` publie le site, pas l'API. Toute modification de `worker/` doit être suivie d'un `npx wrangler deploy`.
 - Pour (re)créer les tables : `npx wrangler d1 execute ios-trainer --remote --file=schema.sql`.
 - Le Worker ne stocke aucun secret. Il vérifie chaque jeton Discord auprès de `discord.com/api/users/@me` et garde le résultat en cache 10 minutes, sous forme d'empreinte SHA-256.
 
@@ -172,6 +185,14 @@ Ces formats ont été écrits de mémoire. Ils sont à confirmer avec une captur
 - `Vlan1` en « up / down » sans port actif ;
 - les VLAN 1002 à 1005 affichés « active ».
 
+Comportements du simulateur relevés lors de la chasse aux bugs, laissés tels quels faute de certitude sur Packet Tracer :
+- Ctrl+C quitte aussi le mode configuration (la barre de touches l'annonce « Annuler la ligne ») ;
+- après `no vlan 10`, les ports de ce VLAN restent « connected » dans `show interfaces status` (IOS les passe `inactive`) ;
+- `vlan 1` puis `name x` renomme le VLAN 1, qu'IOS refuse ;
+- `ping 127.0.0.1` échoue ;
+- `no login local` met la ligne en `none` au lieu de revenir à `login` ;
+- `Progress.reset()` efface aussi le mode d'examen mémorisé.
+
 Le PDF du cours n'est pas publié. Pour travailler sur le contenu, place-le dans `docs/` (dossier ignoré par git).
 
 ## 8. Fidélité à Packet Tracer
@@ -201,3 +222,19 @@ Le cours PDF n'est distribué qu'aux membres de l'APM. Le champ optionnel `apm` 
 - Le choix se modifie à tout moment avec la case « Je fais partie de l'APM » de la pastille utilisateur ; les vues se mettent à jour immédiatement.
 - La fusion invité vers compte (`Progress.merge`) ignore `apm` : le choix du compte prime.
 - Masqué hors APM : pages dans la liste et l'en-tête des exercices, « Source : PDF » de la correction, étiquette du panneau d'aide, colonne « Source » et pages par thème de la vue Progression. « hors cours » et le lien « Cours : chapal.be » restent visibles. Les champs `source` des JSON ne sont pas modifiés.
+
+## 10. Tests
+
+`npm test` lance environ 850 tests Vitest, dont :
+- `tests/fuzz.test.ts` : chaque commande de `commands.json`, sur routeur et switch, dans les 7 modes (exemple, abréviations, `no`, `?`, Tab, arguments manquants ou invalides, majuscules), plus 240 séquences aléatoires reproductibles. Invariants : aucune exception, prompt et mode cohérents, `show running-config` toujours calculable ;
+- `tests/bugs.test.ts` : non-régressions de la chasse aux bugs (fusion des scores, liste de VLANs, cas réseau limites, données corrompues) ;
+- `tests/result.test.ts` : pour 120 combinaisons de thèmes, les deux solutions de chaque sujet « au résultat » obtiennent 100, une copie vide non ;
+- `tests/worker.test.ts` : API avec un store en mémoire (authentification, classement, invités, modération, corps invalides, CORS).
+
+## 11. Méthode de travail
+
+- Une branche et une pull request par évolution ; une PR qui dépend d'une autre la cible (`--base`) puis est recibée sur `main` une fois la première fusionnée.
+- Aucun merge sans accord explicite du propriétaire du dépôt.
+- Avant de créer une branche : `git fetch` puis partir de `origin/main` à jour (le dépôt peut évoluer depuis d'autres postes).
+- Pas de réécriture d'historique partagé (`push --force`) : pour remettre une branche à jour, fusionner `main` dedans.
+- Avant d'ouvrir une PR : `npm test`, `npm run build`, et vérification dans le navigateur des écrans touchés.
