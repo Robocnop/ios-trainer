@@ -29,6 +29,8 @@ saisie ──► terminal.ts ──► session.ts ──► parser.ts (abréviat
 | `src/engine/device.ts` | État d'un 2911 ou d'un 2960 : interfaces, VLANs, routes, ACL, NAT, lignes, startup-config. |
 | `src/engine/show.ts` | Sorties `show` générées depuis l'état, au format Packet Tracer. |
 | `src/engine/network.ts` | Topologie des scénarios : segments L2 (VLAN et trunk), routage, NAT overload, ping avec ARP. |
+| `src/exam/result.ts` | Examen au résultat : sujets sans valeur imposée, exigences vérifiables, solutions d'exemple. |
+| `src/engine/pcconfig.ts` | Validation et application de la configuration IP d'un PC. |
 | `src/learn/progress.ts` | Maîtrise par commande (boîtes de Leitner) et résultats des exercices, stockés dans le localStorage puis synchronisés. |
 | `src/learn/coach.ts` | Règles des niveaux d'aide : Tab, `?`, suggestion grise, aide masquée pour une commande maîtrisée. |
 | `src/cloud/` | Connexion Discord (flux implicite) et client de l'API. |
@@ -89,6 +91,16 @@ Les exercices à objectifs (tous sauf `flash`) se font en deux modes, choisis da
 - **Sans plan** : seule la consigne est visible, avec un chrono. Les objectifs ne sont ni affichés ni cochés et rien ne se termine seul ; ils sont tout de même évalués en interne après chaque commande (envoi réel des pings pour la table NAT). « Rendre ma copie » calcule le score `round(100 × atteints / total)` (réussi à 100) et affiche le temps, les objectifs avec ✓/✗ et la correction. « Voir la solution » vaut abandon (score 0).
 
 `ExerciseRecord` reçoit des champs optionnels : `best` (meilleur score, 0-100), `bestMode` (`plan` ou `libre`), `bestTime` (ms, temps du meilleur score) et `lastScore`. `Progress.recordExam` ne remplace le meilleur score que s'il est battu (à égalité, temps plus court). Le calcul du score et le formatage du chrono sont dans `src/exercises/score.ts`.
+
+### Examen au résultat
+Onglet « Examen », type « Au résultat (libre) » (l'autre type, « Situationnel », garde son plan d'adressage imposé). Le sujet ne donne que le câblage, d'éventuelles valeurs fournies par l'opérateur (adresse publique de R1, serveur Internet) et un cahier des charges fonctionnel. Adresses, masques, noms, numéros de VLAN et d'ACL sont libres ; seul le fonctionnement final est noté.
+
+- **PC configurables** : un clic sur un PC ouvre le panneau « IP Configuration » (adresse, masque, passerelle). La validation est pure et testée (`src/engine/pcconfig.ts`) : IPv4 correcte, masque contigu, passerelle dans le réseau du poste, pas d'adresse de réseau ni de diffusion. `renderTopology` accepte un callback `onPc` pour rendre les PC cliquables ailleurs (les PC verrouillés ne le sont jamais).
+- **Génération** (`src/exam/result.ts`, `generateResultExam(themes, graine)`) : même graine, même sujet. Le sujet contient la topologie, la liste d'exigences, et deux solutions complètes et différentes (`solutions[0]` est celle affichée après la remise ; `solutions[1]` sert aux tests).
+- **Exigences** (`Requirement`) : une phrase du cahier des charges et une fonction `verify(world)` qui renvoie `null` si l'exigence est remplie, sinon ce qui manque (sans donner la solution). Familles : VLANs dédiés, nommés et isolés ; trunk ; routage inter-VLAN ; connectivité entre PC ; PC joignant leur routeur et liaisons actives ; routage entre R1 et R2 ; accès Internet et NAT overload (une seule adresse publique) ; gestion du switch (ping vers une interface VLAN) ; vitesse et duplex forcés ; noms distincts et `enable secret` ; SSH v2 avec compte local ; sauvegarde. Le thème « Vérifications » n'existe pas dans ce mode.
+- **Correction** : à la remise, `gradeResult` envoie de vrais pings des PC vers le serveur (remplissage des tables NAT), puis évalue chaque exigence. La note est la proportion d'exigences acquises, sur 100. Après la remise, le détail liste ce qui manque et la « proposition de solution » est présentée comme un exemple parmi d'autres.
+- **Classement** : un examen complet (tous les thèmes) enregistre son score avec `progress.recordExam('resultat', { mode: 'libre' })` ; le meilleur score est conservé. Un examen ciblé n'est pas compté. L'examen situationnel n'enregistre rien.
+- **Ajouter une exigence** : dans `generateResultExam`, appeler `need(thème, texte, verify)` sous la condition qui la rend pertinente. Si elle demande de la configuration, ajouter les lignes correspondantes dans `solve()` (la fonction qui produit une solution à partir d'un tirage) ; `tests/result.test.ts` vérifie alors que les deux solutions de chaque sujet obtiennent 100 et qu'une copie vide n'obtient pas 100. Une exigence ne doit dépendre d'aucune valeur choisie par l'étudiant : elle s'appuie sur l'état réel (ping, VLAN d'un port, table NAT…).
 
 ## 5. Déploiement
 

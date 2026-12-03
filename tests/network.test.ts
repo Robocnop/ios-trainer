@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { generateResultExam, applySolution } from '../src/exam/result';
+import { parseIp } from '../src/engine/ip';
 import { EXERCISES } from '../src/exercises/data';
 import { buildWorld, correctionLines } from '../src/exercises/world';
 
@@ -64,5 +66,19 @@ describe('simulation réseau', () => {
     const lines = correctionLines(ex).R1.filter((l) => !l.includes('nat'));
     for (const l of lines) w.sessions.get('R1')!.submit(l);
     expect(w.network!.ping('PC1', 0x08080808, true).ok).toBe(false);
+  });
+});
+
+describe('NAT overload avec plusieurs postes', () => {
+  it('chaque poste reçoit sa propre réponse malgré l’adresse publique unique', () => {
+    const subject = generateResultExam(['nat', 'routage'], 21);
+    const w = buildWorld(subject.exercise);
+    applySolution(w, subject.solutions[0]);
+    const server = parseIp(subject.exercise.devices!.find((d) => d.id === 'Serveur')!.ip!)!;
+    const pcs = subject.exercise.devices!.filter((d) => d.kind === 'pc' && !d.verrouille).map((d) => d.id);
+    expect(pcs.length).toBeGreaterThanOrEqual(2);
+    for (const pc of pcs) expect(w.network!.ping(pc, server).ok, pc).toBe(true);
+    const globals = new Set(w.sessions.get('R1')!.device.natTable.map((t) => t.insideGlobal));
+    expect(globals.size).toBe(1);
   });
 });

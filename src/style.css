@@ -1893,3 +1893,59 @@ tr.clickable:focus-visible {
   font-size: 1.6rem;
   font-weight: 700;
 }
+
+/* ---------- Examen au résultat ---------- */
+
+.pc-form {
+  display: grid;
+  gap: 10px;
+  max-width: 420px;
+}
+
+.pc-field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.pc-input {
+  width: 100%;
+  font-family: var(--mono);
+}
+
+.pc-input[aria-invalid='true'] {
+  border-color: var(--err);
+}
+
+.field-error {
+  min-height: 1em;
+  color: var(--err);
+  font-size: 0.8rem;
+}
+
+.pc-status-ok {
+  color: var(--ok);
+}
+
+.pc-status-ko {
+  color: var(--err);
+}
+
+.pc-panel {
+  margin-top: 12px;
+}
+
+.exam-kind {
+  margin-bottom: 4px;
+}
+
+.missing {
+  display: block;
+  color: var(--err);
+  font-size: 0.82rem;
+}
+
+.exam-example {
+  border-color: var(--border-strong);
+}

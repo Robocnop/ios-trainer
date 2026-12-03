@@ -48,6 +48,7 @@ export function renderTopology(
   world: World,
   selected: string,
   onSelect: (id: string) => void,
+  onPc?: (id: string) => void,
 ): void {
   const height = Math.max(310, ...world.specs.map((s) => (s.y ?? 170) + 95));
   const root = svg('svg', { viewBox: `0 0 800 ${height}`, class: 'topology', role: 'img', 'aria-label': 'Topologie du scénario' });
@@ -90,7 +91,8 @@ export function renderTopology(
   for (const spec of world.specs) {
     const p = pos.get(spec.id)!;
     const node = world.nodes.get(spec.id);
-    const clickable = node instanceof Device;
+    const editablePc = !!onPc && node instanceof PcHost && !spec.verrouille;
+    const clickable = node instanceof Device || editablePc;
     const g = svg('g', {
       class: `topo-node${spec.id === selected ? ' selected' : ''}${clickable ? ' clickable' : ''}`,
       transform: `translate(${p.x} ${p.y})`,
@@ -98,12 +100,13 @@ export function renderTopology(
     if (clickable) {
       g.setAttribute('tabindex', '0');
       g.setAttribute('role', 'button');
-      g.setAttribute('aria-label', `Ouvrir la CLI de ${spec.id}`);
-      g.addEventListener('click', () => onSelect(spec.id));
+      g.setAttribute('aria-label', editablePc ? `Configurer l’adresse IP de ${spec.id}` : `Ouvrir la CLI de ${spec.id}`);
+      const open = () => (editablePc ? onPc!(spec.id) : onSelect(spec.id));
+      g.addEventListener('click', open);
       g.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onSelect(spec.id);
+          open();
         }
       });
     }
@@ -112,6 +115,7 @@ export function renderTopology(
     const label = node instanceof Device ? node.hostname : spec.id;
     g.append(svg('text', { x: 0, y: 48, class: 'topo-label' }, label));
     if (spec.verrouille) g.append(svg('text', { x: 0, y: 66, class: 'topo-sub' }, 'préconfiguré'));
+    if (editablePc && node instanceof PcHost && node.ip === null) g.append(svg('text', { x: 0, y: 66, class: 'topo-sub' }, 'IP à configurer'));
     if (node instanceof PcHost && node.ip !== null) {
       g.append(svg('text', { x: 0, y: 66, class: 'topo-sub' }, fmtIp(node.ip)));
       if (node.gateway !== null) g.append(svg('text', { x: 0, y: 83, class: 'topo-sub' }, `gw ${fmtIp(node.gateway)}`));

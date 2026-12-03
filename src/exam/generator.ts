@@ -76,7 +76,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-class Dice {
+export class Dice {
   private readonly r: () => number;
   constructor(seed: number) {
     this.r = mulberry32(seed);
@@ -106,21 +106,21 @@ class Dice {
 
 /* ---------- Adresses ---------- */
 
-const fmt = (n: number) => [24, 16, 8, 0].map((s) => (n >>> s) & 255).join('.');
-const maskOf = (len: number) => fmt(len === 0 ? 0 : (0xffffffff << (32 - len)) >>> 0);
-const wildcardOf = (len: number) => fmt(len === 32 ? 0 : (0xffffffff >>> len) >>> 0);
-const octets = (a: number, b: number, c: number) => ((a << 24) | (b << 16) | (c << 8)) >>> 0;
+export const fmt = (n: number) => [24, 16, 8, 0].map((s) => (n >>> s) & 255).join('.');
+export const maskOf = (len: number) => fmt(len === 0 ? 0 : (0xffffffff << (32 - len)) >>> 0);
+export const wildcardOf = (len: number) => fmt(len === 32 ? 0 : (0xffffffff >>> len) >>> 0);
+export const octets = (a: number, b: number, c: number) => ((a << 24) | (b << 16) | (c << 8)) >>> 0;
 
-interface Subnet {
+export interface Subnet {
   net: number;
   len: number;
   size: number;
 }
 
-const host = (s: Subnet, n: number) => fmt(s.net + n);
-const cidr = (s: Subnet) => `${fmt(s.net)}/${s.len}`;
+export const host = (s: Subnet, n: number) => fmt(s.net + n);
+export const cidr = (s: Subnet) => `${fmt(s.net)}/${s.len}`;
 
-class AddressPlan {
+export class AddressPlan {
   private readonly used = new Set<number>();
   constructor(private readonly d: Dice) {}
 
@@ -164,19 +164,19 @@ class AddressPlan {
 
 /* ---------- Vocabulaire ---------- */
 
-const CITIES = ['LYON', 'PARIS', 'NANTES', 'LILLE', 'BREST', 'NICE', 'METZ', 'TOURS', 'DIJON', 'PAU', 'REIMS', 'ANGERS', 'CAEN', 'ROUEN', 'AMIENS', 'ORLEANS'];
-const VLAN_NAMES = ['Ventes', 'Compta', 'RH', 'Direction', 'Technique', 'Logistique', 'Marketing', 'Accueil', 'Profs', 'Eleves', 'Admin', 'Invites', 'Atelier', 'Labo'];
-const PASSWORDS = ['class', 'cisco', 'sesame', 'azerty', 'reseau', 'motdepasse', 'secret', 'tpcisco', 'network', 'admin1'];
-const USERS = ['admin', 'tech', 'netadmin', 'prof', 'operateur', 'support'];
-const DOMAINS = ['lycee.local', 'entreprise.lan', 'cisco.lab', 'sio.local', 'reseau.net', 'campus.local', 'agence.fr'];
-const SERVERS = ['8.8.8.8', '9.9.9.9', '208.67.222.222', '4.2.2.2'];
-const PUBLIC_RANGES: [number, number, number][] = [
+export const CITIES = ['LYON', 'PARIS', 'NANTES', 'LILLE', 'BREST', 'NICE', 'METZ', 'TOURS', 'DIJON', 'PAU', 'REIMS', 'ANGERS', 'CAEN', 'ROUEN', 'AMIENS', 'ORLEANS'];
+export const VLAN_NAMES = ['Ventes', 'Compta', 'RH', 'Direction', 'Technique', 'Logistique', 'Marketing', 'Accueil', 'Profs', 'Eleves', 'Admin', 'Invites', 'Atelier', 'Labo'];
+export const PASSWORDS = ['class', 'cisco', 'sesame', 'azerty', 'reseau', 'motdepasse', 'secret', 'tpcisco', 'network', 'admin1'];
+export const USERS = ['admin', 'tech', 'netadmin', 'prof', 'operateur', 'support'];
+export const DOMAINS = ['lycee.local', 'entreprise.lan', 'cisco.lab', 'sio.local', 'reseau.net', 'campus.local', 'agence.fr'];
+export const SERVERS = ['8.8.8.8', '9.9.9.9', '208.67.222.222', '4.2.2.2'];
+export const PUBLIC_RANGES: [number, number, number][] = [
   [203, 0, 113],
   [198, 51, 100],
   [192, 0, 2],
 ];
-const ROUTER_PORTS = ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'GigabitEthernet0/2'];
-const short = (p: string) => p.replace('GigabitEthernet', 'G').replace('FastEthernet', 'Fa');
+export const ROUTER_PORTS = ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'GigabitEthernet0/2'];
+export const short = (p: string) => p.replace('GigabitEthernet', 'G').replace('FastEthernet', 'Fa');
 
 /* ---------- Génération ---------- */
 
@@ -625,7 +625,7 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
 
 /* ---------- Mise en page de la topologie ---------- */
 
-function layout(specs: DeviceSpec[], hasSwitch: boolean, hasR2: boolean, hasIsp: boolean): void {
+export function layout(specs: DeviceSpec[], hasSwitch: boolean, hasR2: boolean, hasIsp: boolean): void {
   const at = (id: string | null, x: number, y: number) => {
     const s = specs.find((sp) => sp.id === id);
     if (s) Object.assign(s, { x, y });
