@@ -78,6 +78,7 @@ describe('modes et prompts', () => {
     const s = boot();
     expect(run(s, 'bonjour')).toEqual([
       'Translating "bonjour"...domain server (255.255.255.255)',
+      '',
       '% Unknown command or computer name, or unable to find computer address',
       '',
     ]);
@@ -206,5 +207,95 @@ describe('switch', () => {
     run(s, 'en', 'conf t', 'interface vlan 1', 'ip address 192.168.1.1 255.255.255.0');
     const out = run(s, 'no shutdown');
     expect(out).toContain('%LINK-5-CHANGED: Interface Vlan1, changed state to up');
+  });
+});
+
+describe('fidélité Packet Tracer', () => {
+  it('une abréviation ambiguë affiche deux espaces après les deux-points', () => {
+    const s = boot();
+    run(s, 'en');
+    expect(run(s, 's')).toEqual(['% Ambiguous command:  "s"']);
+  });
+
+  it('les messages de liaison ne répètent pas l’invite', () => {
+    const s = boot();
+    run(s, 'en', 'conf t', 'int g0/0', 'ip add 192.168.1.1 255.255.255.0');
+    expect(run(s, 'no sh')).toEqual([
+      '',
+      '%LINK-5-CHANGED: Interface GigabitEthernet0/0, changed state to up',
+      '',
+      '%LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/0, changed state to up',
+      '',
+    ]);
+  });
+
+  it('end affiche la nouvelle invite puis %SYS-5-CONFIG_I', () => {
+    const s = boot();
+    run(s, 'en', 'conf t');
+    expect(run(s, 'end')).toEqual(['Router#', '%SYS-5-CONFIG_I: Configured from console by console', '']);
+  });
+
+  it('show interfaces status garde une espace avant le type quand la vitesse est a-1000', () => {
+    const w = boot(Device.switch());
+    const gig = run(w, 'en', 'show interfaces status').find((l) => l.startsWith('Gig0/1'))!;
+    expect(gig).toMatch(/a-1000 10\/100\/1000BaseTX$/);
+  });
+
+  it('show running-config du routeur suit l’ordre IOS', () => {
+    const s = boot();
+    const out = run(s, 'en', 'show running-config');
+    expect(out.slice(0, 3)).toEqual(['Building configuration...', '', expect.stringMatching(/^Current configuration : \d+ bytes$/)]);
+    const body = out.slice(3, out.length - 1);
+    expect(body[0]).toBe('!');
+    expect(body[1]).toBe('version 15.1');
+    expect(body.slice(2, 5)).toEqual([
+      'no service timestamps log datetime msec',
+      'no service timestamps debug datetime msec',
+      'no service password-encryption',
+    ]);
+    expect(body.at(-1)).toBe('end');
+    const bytes = Number(/(\d+) bytes/.exec(out[2])![1]);
+    expect(bytes).toBe(body.reduce((n, l) => n + l.length + 1, 0));
+    const at = (l: string) => body.indexOf(l);
+    expect(at('interface GigabitEthernet0/0')).toBeLessThan(at('interface GigabitEthernet0/1'));
+    expect(at('line con 0')).toBeLessThan(at('line aux 0'));
+    expect(at('line aux 0')).toBeLessThan(at('line vty 0 4'));
+  });
+
+  it('show running-config du switch est en version 15.0 sans line aux', () => {
+    const w = boot(Device.switch());
+    const out = run(w, 'en', 'show running-config');
+    expect(out).toContain('version 15.0');
+    expect(out).not.toContain('line aux 0');
+    expect(out).toContain('interface Vlan1');
+  });
+
+  it('show ip interface brief : en-tête et colonnes', () => {
+    const s = boot();
+    const out = run(s, 'en', 'show ip interface brief');
+    expect(out[0]).toBe('Interface              IP-Address      OK? Method Status                Protocol ');
+    expect(out[1]).toBe('GigabitEthernet0/0     unassigned      YES unset  administratively down down ');
+    expect(out.at(-1)).toMatch(/^Vlan1\s+unassigned\s+YES unset\s+administratively down down $/);
+  });
+
+  it('show ip route : route par défaut S* et regroupement subnetted', () => {
+    const s = boot();
+    run(s, 'en', 'conf t', 'int g0/0', 'ip address 10.0.0.1 255.255.255.0', 'no shut', 'exit');
+    run(s, 'ip route 0.0.0.0 0.0.0.0 10.0.0.2', 'end');
+    const out = run(s, 'show ip route');
+    expect(out[0]).toBe('Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP');
+    expect(out).toContain('Gateway of last resort is 10.0.0.2 to network 0.0.0.0');
+    expect(out).toContain('S*   0.0.0.0/0 [1/0] via 10.0.0.2');
+    expect(out).toContain('     10.0.0.0/8 is variably subnetted, 2 subnets, 2 masks');
+    expect(out).toContain('C       10.0.0.0/24 is directly connected, GigabitEthernet0/0');
+    expect(out).toContain('L       10.0.0.1/32 is directly connected, GigabitEthernet0/0');
+  });
+
+  it('copy running-config startup-config', () => {
+    const s = boot();
+    run(s, 'en');
+    expect(run(s, 'copy running-config startup-config')).toEqual([]);
+    expect(s.prompt()).toBe('Destination filename [startup-config]? ');
+    expect(run(s, '')).toEqual(['Building configuration...', '[OK]']);
   });
 });

@@ -172,3 +172,22 @@ Ces formats ont été écrits de mémoire. Ils sont à confirmer avec une captur
 - les VLAN 1002 à 1005 affichés « active ».
 
 Le PDF du cours n'est pas publié. Pour travailler sur le contenu, place-le dans `docs/` (dossier ignoré par git).
+
+## 8. Fidélité à Packet Tracer
+
+Cible : routeur 2911 (IOS 15.1(4)M) et switch 2960 (IOS 15.0(2)SE) de Packet Tracer 8. Les formats sont du texte de terminal IOS reproduit à la main ; aucun fichier, dessin ni code de Cisco n'est utilisé (les icônes de la topologie sont dessinées en SVG dans `src/ui/topology.ts`).
+
+Formats reproduits (tests dans `tests/session.test.ts`, section « fidélité Packet Tracer ») :
+- Erreurs : `% Invalid input detected at '^' marker.` avec le `^` sous la bonne colonne (invite et `do` comptés), `% Incomplete command.`, `% Ambiguous command:  "xx"` (deux espaces), mot inconnu en EXEC : `Translating "xx"...domain server (255.255.255.255)`, ligne vide, `% Unknown command or computer name, or unable to find computer address`.
+- `show running-config` : `Building configuration...`, `Current configuration : N bytes` (N calculé sur le corps), `version 15.1` / `15.0`, les trois lignes `no service …`, interfaces dans l'ordre physique, `line con 0`, `line aux 0` (routeur seulement), `line vty`, `end`.
+- `show ip interface brief`, `show ip route` (en-tête Codes, `Gateway of last resort`, regroupement `is subnetted` / `is variably subnetted`, routes C, L, S, S*), `show vlan brief`, `show interfaces trunk`, `show interfaces status`, `show ip nat translations`, `ping`.
+- `copy running-config startup-config` (`Destination filename [startup-config]?` puis `Building configuration...` et `[OK]`), `write memory`, `Press RETURN to get started!`, `Enter configuration commands, one per line.  End with CNTL/Z.`, `--More--`.
+- Messages `%LINK-5-CHANGED` et `%LINEPROTO-5-UPDOWN` affichés seuls entre deux invites ; `%SYS-5-CONFIG_I` après `end` ou Ctrl+Z, précédé de la nouvelle invite.
+- Prompts `Router>`, `Router#`, `(config)`, `(config-if)`, `(config-subif)`, `(config-line)`, `(config-vlan)`.
+
+Écarts connus :
+- Le `Translating` ne s'applique qu'à un mot seul ; PT le fait aussi avec des arguments.
+- `show version`, `show interfaces` et autres commandes hors grammaire restent « non simulées ».
+- Les voyants de la topologie sont verts ou rouges ; l'orange d'un port de switch fraîchement activé (phase de spanning-tree) n'est pas simulé.
+- Le hash `enable secret` est factice, et le nombre d'octets de `show running-config` suit le texte généré, pas celui d'un vrai IOS.
+- Le délai `.!!!!` du premier ping est reproduit, mais pas les temps aller-retour réels.

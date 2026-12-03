@@ -247,10 +247,11 @@ export class Session {
 
   private composeAsync(link: string[]): string[] {
     const msgs = [...this.asyncMsgs, ...link];
+    const hasConfigMsg = this.asyncMsgs.length > 0;
     this.asyncMsgs = [];
     if (!msgs.length || !this.booted) return [];
-    const block = link.length ? [''] : [];
-    block.push(this.modePrompt());
+    // Les messages de liaison s'affichent seuls ; l'invite n'est répétée que devant les messages de configuration.
+    const block = hasConfigMsg ? [this.modePrompt()] : [''];
     for (const m of msgs) block.push(m, '');
     return block;
   }
@@ -284,6 +285,7 @@ export class Session {
         if (!viaDo && isExecMode(mode) && toks.length === 1 && r.pos === toks[0].start) {
           out.push(
             `Translating "${toks[0].text}"...domain server (255.255.255.255)`,
+            '',
             '% Unknown command or computer name, or unable to find computer address',
             '',
           );
@@ -295,7 +297,7 @@ export class Session {
         out.push('% Incomplete command.', '');
         return;
       case 'ambiguous':
-        out.push(`% Ambiguous command: "${r.text}"`);
+        out.push(`% Ambiguous command:  "${r.text}"`);
         return;
       case 'unsimulated':
         out.push(`% [IOS Trainer] "${r.path}" existe dans IOS mais n'est pas simulé ici (hors cours).`);
@@ -360,7 +362,7 @@ export class Session {
       case 'incomplete':
         return ['% Incomplete command.', ''];
       case 'ambiguous':
-        return [`% Ambiguous command: "${r.text}"`];
+        return [`% Ambiguous command:  "${r.text}"`];
       case 'unsimulated':
         return [`% [IOS Trainer] "${r.path}" existe dans IOS mais n'est pas simulé ici (hors cours).`];
     }
