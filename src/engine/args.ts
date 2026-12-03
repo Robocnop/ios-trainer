@@ -99,7 +99,7 @@ export function matchArg(
     case 'line':
       return ok(toks.length - i, line.slice(t.start).trimEnd());
     case 'vlanList':
-      return /^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(t.text) ? ok(1, t.text) : fail(t.start);
+      return validVlanList(t.text) ? ok(1, t.text) : fail(t.start);
     case 'number':
     case 'vlanId':
     case 'aclStd': {
@@ -114,6 +114,15 @@ export function matchArg(
     case 'subinterface':
       return matchIface(toks, i, device, true);
   }
+}
+
+/** Liste de VLANs bien formée : numéros de 1 à 4094, plages croissantes (évite aussi les boucles géantes en aval). */
+function validVlanList(text: string): boolean {
+  if (!/^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(text)) return false;
+  return text.split(',').every((part) => {
+    const [a, b = a] = part.split('-').map(Number);
+    return a >= 1 && b <= 4094 && a <= b;
+  });
 }
 
 export function couldStartArg(arg: ArgDef, prefix: string): boolean {

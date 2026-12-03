@@ -469,10 +469,10 @@ function showLogin(message = ''): void {
     $('#login-message').textContent = 'La connexion Discord n’est pas encore configurée sur ce site.';
     return;
   }
-  button.addEventListener('click', (e) => {
+  button.onclick = (e) => {
     e.preventDefault();
     location.href = loginUrl();
-  });
+  };
 }
 
 async function startGuest(): Promise<void> {

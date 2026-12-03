@@ -94,13 +94,51 @@ export function expiringStore(
 
 const empty = (): ProgressData => ({ version: 1, level: 'guide', commands: {} });
 
-function isProgressData(x: unknown): x is ProgressData {
-  if (!x || typeof x !== 'object') return false;
-  const d = x as ProgressData;
-  if (d.version !== 1 || !LEVELS.includes(d.level) || !d.commands || typeof d.commands !== 'object') return false;
-  return Object.values(d.commands).every(
-    (p) => p && ['box', 'next', 'ok', 'helped', 'errors', 'last', 'lastError'].every((k) => typeof (p as never)[k] === 'number'),
+const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+
+function isExerciseRecord(x: unknown): x is ExerciseRecord {
+  return isRecord(x) && (x.status === 'reussi' || x.status === 'echoue') && typeof x.attempts === 'number' && typeof x.at === 'number';
+}
+
+/** Valide une progression et écarte les exercices illisibles (stockage corrompu) plutôt que de tout perdre. */
+function parseData(x: unknown): ProgressData | null {
+  if (!isRecord(x) || x.version !== 1 || !LEVELS.includes(x.level as Level) || !isRecord(x.commands)) return null;
+  const commandsOk = Object.values(x.commands).every(
+    (p) => isRecord(p) && ['box', 'next', 'ok', 'helped', 'errors', 'last', 'lastError'].every((k) => typeof p[k] === 'number'),
   );
+  if (!commandsOk) return null;
+  const data = x as unknown as ProgressData;
+  if (x.exercises !== undefined) {
+    data.exercises = isRecord(x.exercises)
+      ? (Object.fromEntries(Object.entries(x.exercises).filter(([, rec]) => isExerciseRecord(rec))) as Record<string, ExerciseRecord>)
+      : {};
+  }
+  return data;
+}
+
+const better = (a: ModeBest, b: ModeBest): ModeBest => (b.score > a.score || (b.score === a.score && b.time < a.time) ? b : a);
+
+/** Fusionne deux enregistrements d'un même exercice en gardant les meilleurs scores de chacun. */
+function mergeExercise(mine: ExerciseRecord, theirs: ExerciseRecord): ExerciseRecord {
+  const out: ExerciseRecord = {
+    ...mine,
+    status: mine.status === 'reussi' || theirs.status === 'reussi' ? 'reussi' : 'echoue',
+    attempts: mine.attempts + theirs.attempts,
+    at: Math.max(mine.at, theirs.at),
+  };
+  if (theirs.at > mine.at && theirs.lastScore !== undefined) out.lastScore = theirs.lastScore;
+  const byMode: Partial<Record<ExamMode, ModeBest>> = { ...mine.bestByMode };
+  for (const mode of ['plan', 'libre'] as const) {
+    const t = theirs.bestByMode?.[mode];
+    if (t) byMode[mode] = byMode[mode] ? better(byMode[mode]!, t) : t;
+  }
+  if (Object.keys(byMode).length) out.bestByMode = byMode;
+  if (theirs.best !== undefined && (mine.best === undefined || theirs.best > mine.best)) {
+    out.best = theirs.best;
+    out.bestMode = theirs.bestMode;
+    out.bestTime = theirs.bestTime;
+  }
+  return out;
 }
 
 export class Progress {
@@ -117,8 +155,7 @@ export class Progress {
   private load(): ProgressData {
     try {
       const raw = this.store?.getItem(STORAGE_KEY);
-      const parsed: unknown = raw ? JSON.parse(raw) : null;
-      return isProgressData(parsed) ? parsed : empty();
+      return parseData(raw ? JSON.parse(raw) : null) ?? empty();
     } catch {
       return empty();
     }
@@ -254,8 +291,9 @@ export class Progress {
 
   /** Remplace toute la progression (données venues du serveur) ; lève une erreur si elles sont invalides. */
   replace(data: unknown): void {
-    if (!isProgressData(data)) throw new Error('Progression invalide');
-    this.data = data;
+    const parsed = parseData(data);
+    if (!parsed) throw new Error('Progression invalide');
+    this.data = parsed;
     this.save();
   }
 
@@ -263,8 +301,9 @@ export class Progress {
    * Ajoute une autre progression (celle d'un invité) à celle-ci : compteurs additionnés,
    * meilleure boîte conservée, un exercice réussi d'un côté reste réussi. Le niveau ne change pas.
    */
-  merge(data: unknown): void {
-    if (!isProgressData(data)) throw new Error('Progression invalide');
+  merge(raw: unknown): void {
+    const data = parseData(raw);
+    if (!data) throw new Error('Progression invalide');
     for (const [id, theirs] of Object.entries(data.commands)) {
       const mine = this.data.commands[id];
       if (!mine) {
@@ -285,26 +324,21 @@ export class Progress {
     for (const [id, theirs] of Object.entries(data.exercises ?? {})) {
       const all = (this.data.exercises ??= {});
       const mine = all[id];
-      all[id] = mine
-        ? {
-            status: mine.status === 'reussi' || theirs.status === 'reussi' ? 'reussi' : 'echoue',
-            attempts: mine.attempts + theirs.attempts,
-            at: Math.max(mine.at, theirs.at),
-          }
-        : { ...theirs };
+      all[id] = mine ? mergeExercise(mine, theirs) : { ...theirs };
     }
     this.save();
   }
 
   static fromData(data: unknown): Progress {
     const p = new Progress(null);
-    if (isProgressData(data)) p.data = data;
+    const parsed = parseData(data);
+    if (parsed) p.data = parsed;
     return p;
   }
 
   importJson(json: string): void {
-    const parsed: unknown = JSON.parse(json);
-    if (!isProgressData(parsed)) throw new Error('Fichier de progression invalide');
+    const parsed = parseData(JSON.parse(json));
+    if (!parsed) throw new Error('Fichier de progression invalide');
     this.data = parsed;
     this.save();
   }

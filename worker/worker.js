@@ -248,7 +248,8 @@ export function createApp({ store, adminIds, origins, fetchUser, now = Date.now 
         const text = await request.text();
         if (text.length > MAX_BODY) return reply(413, { error: 'too_large' });
         const data = parse(text);
-        if (!data || typeof data !== 'object' || data.version !== 1 || typeof data.commands !== 'object') {
+        const commands = data?.commands;
+        if (!data || data.version !== 1 || !commands || typeof commands !== 'object' || Array.isArray(commands)) {
           return reply(400, { error: 'invalid_progress' });
         }
         await store.putProgress(userId, JSON.stringify(data), t);

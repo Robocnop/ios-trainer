@@ -124,7 +124,15 @@ function setup() {
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
     ) as Promise<Response>;
-  return { call, store, calls: () => discordCalls };
+  const raw = (method: string, path: string, token: string | undefined, text: string) =>
+    app(
+      new Request(`https://api.example${path}`, {
+        method,
+        headers: { origin: ORIGIN, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: text,
+      }),
+    ) as Promise<Response>;
+  return { call, raw, store, calls: () => discordCalls };
 }
 
 const progress = { version: 1, level: 'guide', commands: { enable: { box: 1 } } };
@@ -273,5 +281,73 @@ describe('API du Worker', () => {
     const guests = await (await call('GET', '/admin/guests', 'tok-admin')).json();
     expect(guests.guests[0]).toMatchObject({ id: 1, ip: '192.0.2.6' });
     expect(typeof guests.guests[0].lastSeen).toBe('number');
+  });
+
+  it('refuse une progression dont « commands » est nul ou n’est pas un objet', async () => {
+    const { call } = setup();
+    for (const bad of [null, [], 'x', 3]) {
+      const r = await call('PUT', '/progress', 'tok-eleve', { version: 1, level: 'guide', commands: bad });
+      expect(r.status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await call('GET', '/progress', 'tok-eleve').then((r) => r.json())).data).toBeNull();
+  });
+
+  it('corps JSON invalide ou trop gros : 400 / 413, jamais d’erreur 500', async () => {
+    const { call, raw } = setup();
+    expect((await raw('PUT', '/progress', 'tok-eleve', '{pas du json')).status).toBe(400);
+    expect((await raw('PUT', '/progress', 'tok-eleve', 'null')).status).toBe(400);
+    expect((await raw('PUT', '/progress', 'tok-eleve', 'x'.repeat(300 * 1024))).status).toBe(413);
+    expect((await raw('POST', '/admin/bans', 'tok-admin', '{cassé')).status).toBe(400);
+    expect((await raw('POST', '/admin/commands', 'tok-admin', '[1,2]')).status).toBe(400);
+    expect((await raw('POST', '/ping', 'tok-eleve', '{cassé')).status).toBe(200);
+    expect((await call('POST', '/ping', 'tok-eleve', { since: 'abc' })).status).toBe(200);
+    expect((await call('POST', '/ping', 'tok-eleve', { since: -5 })).status).toBe(200);
+  });
+
+  it('méthodes non prévues, chemins inconnus et barre oblique finale', async () => {
+    const { call } = setup();
+    expect((await call('DELETE', '/progress', 'tok-eleve')).status).toBe(404);
+    expect((await call('POST', '/me', 'tok-eleve', {})).status).toBe(404);
+    expect((await call('GET', '/inconnu', 'tok-eleve')).status).toBe(404);
+    expect((await call('GET', '/admin/inconnu', 'tok-admin')).status).toBe(404);
+    expect((await call('GET', '/me/', 'tok-eleve')).status).toBe(200);
+    expect((await call('GET', '/leaderboard/', 'tok-eleve')).status).toBe(200);
+    expect((await call('GET', '/admin/bans/', 'tok-admin')).status).toBe(200);
+    expect((await call('GET', '/admin/bans//', 'tok-eleve')).status).toBe(403);
+  });
+
+  it('CORS : aucune autorisation pour une origine inconnue, y compris au préflight', async () => {
+    const { call } = setup();
+    const evil = { origin: 'https://evil.example' };
+    const r = await call('GET', '/me', 'tok-eleve', undefined, evil);
+    expect(r.headers.get('access-control-allow-origin')).toBeNull();
+    const pre = await call('OPTIONS', '/progress', undefined, undefined, evil);
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('access-control-allow-origin')).toBeNull();
+    expect((await call('POST', '/guest', undefined, undefined, evil)).status).toBe(403);
+    const ok = await call('OPTIONS', '/progress', undefined, undefined, { origin: ORIGIN });
+    expect(ok.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+  });
+
+  it('classement : valeurs extrêmes ou forgées, noms vides', async () => {
+    const { call } = setup();
+    const rec = (over: Record<string, unknown>) => ({ status: 'reussi', attempts: 1, at: 1, ...over });
+    await call('PUT', '/progress', 'tok-eleve', {
+      ...progress,
+      exercises: {
+        a: rec({ best: 1e308, bestMode: 'libre' }),
+        b: rec({ best: -50, bestMode: 'libre' }),
+        c: rec({ bestByMode: { libre: { score: '100' }, plan: { score: null } } }),
+        d: null,
+        e: 'texte',
+        f: rec({ bestByMode: { libre: { score: 100.4 } } }),
+      },
+    });
+    await call('PUT', '/progress', 'tok-autre', { ...progress, exercises: 'x' });
+    const r = await call('GET', '/leaderboard', 'tok-eleve');
+    expect(r.status).toBe(200);
+    const { entries } = await r.json();
+    expect(entries.find((e: { id: string }) => e.id === '42')).toMatchObject({ points: 200, parfaitsSansPlan: 2 });
+    expect(entries.find((e: { id: string }) => e.id === '43')).toMatchObject({ points: 0, reussis: 0 });
   });
 });
