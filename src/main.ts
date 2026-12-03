@@ -1,6 +1,6 @@
 import '@xterm/xterm/css/xterm.css';
 import './style.css';
-import { api, AuthError, avatarUrl, displayName, type AdminUser, type Me } from './cloud/api';
+import { api, AuthError, avatarUrl, displayName, type AdminUser, type LeaderboardEntry, type Me } from './cloud/api';
 import { consumeRedirect, currentToken, loginUrl, logout } from './cloud/auth';
 import { isConfigured } from './config';
 import { Device } from './engine/device';
@@ -10,6 +10,7 @@ import { Progress, type Level } from './learn/progress';
 import { renderAdminDetail, renderAdminList } from './ui/admin';
 import { renderDashboard } from './ui/dashboard';
 import { ExercisesView } from './ui/exercises';
+import { renderLeaderboard } from './ui/leaderboard';
 import { createKeybar } from './ui/keybar';
 import { el, renderPanel } from './ui/panel';
 import { CliTerminal } from './ui/terminal';
@@ -22,7 +23,7 @@ interface Slot {
   pane?: HTMLElement;
 }
 
-type View = 'console' | 'exercises' | 'progress' | 'admin';
+type View = 'console' | 'exercises' | 'progress' | 'leaderboard' | 'admin';
 type SyncState = 'sync' | 'ok' | 'offline' | 'local';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -91,7 +92,7 @@ function setLevel(level: Level): void {
 function setView(next: View): void {
   view = next;
   for (const b of navButtons) b.setAttribute('aria-current', String(b.dataset.view === next));
-  for (const v of ['console', 'exercises', 'progress', 'admin'] as View[]) {
+  for (const v of ['console', 'exercises', 'progress', 'leaderboard', 'admin'] as View[]) {
     $(`#view-${v}`).classList.toggle('hidden', v !== next);
   }
   if (next === 'progress') renderDashboard(dashboard, progress);
@@ -100,6 +101,7 @@ function setView(next: View): void {
     exercises!.renderList();
     exercises!.focus();
   }
+  if (next === 'leaderboard') void loadLeaderboard();
   if (next === 'admin') void loadAdmin();
 }
 
@@ -138,18 +140,22 @@ function renderUser(state: SyncState): void {
 let applyingRemote = false;
 let pushTimer: number | undefined;
 
+async function pushNow(): Promise<void> {
+  window.clearTimeout(pushTimer);
+  pushTimer = undefined;
+  try {
+    await api.putProgress(progress.data);
+    renderUser('ok');
+  } catch (e) {
+    if (e instanceof AuthError) return expireSession();
+    renderUser('offline');
+  }
+}
+
 function schedulePush(): void {
   if (applyingRemote || !me) return;
   window.clearTimeout(pushTimer);
-  pushTimer = window.setTimeout(async () => {
-    try {
-      await api.putProgress(progress.data);
-      renderUser('ok');
-    } catch (e) {
-      if (e instanceof AuthError) return expireSession();
-      renderUser('offline');
-    }
-  }, 1500);
+  pushTimer = window.setTimeout(() => void pushNow(), 1500);
 }
 
 function expireSession(): void {
@@ -180,6 +186,31 @@ async function connect(): Promise<void> {
   } catch (e) {
     if (e instanceof AuthError) return expireSession();
     renderUser('offline');
+  }
+}
+
+/* ---------- Classement ---------- */
+
+let leaderboardEntries: LeaderboardEntry[] = [];
+
+async function loadLeaderboard(): Promise<void> {
+  const body = $('#leaderboard-body');
+  const status = $('#leaderboard-status');
+  if (!me) {
+    status.textContent = 'Connecte-toi avec Discord pour apparaître au classement.';
+    body.replaceChildren();
+    return;
+  }
+  status.textContent = 'Chargement…';
+  try {
+    if (pushTimer !== undefined) await pushNow();
+    leaderboardEntries = (await api.leaderboard()).entries;
+    status.textContent = `Mis à jour à ${new Date().toLocaleTimeString('fr-FR')}.`;
+    renderLeaderboard(body, leaderboardEntries, me.id);
+  } catch (e) {
+    if (e instanceof AuthError) return expireSession();
+    status.textContent = 'Impossible de charger le classement (serveur injoignable).';
+    body.replaceChildren();
   }
 }
 
@@ -244,6 +275,7 @@ function startApp(): void {
   $('#console-keys').replaceWith(createKeybar(() => active.term));
   for (const i of levelInputs) i.addEventListener('change', () => setLevel(i.value as Level));
   for (const b of navButtons) b.addEventListener('click', () => setView(b.dataset.view as View));
+  $('#leaderboard-refresh').addEventListener('click', () => void loadLeaderboard());
   $('#admin-refresh').addEventListener('click', () => void loadAdmin());
 
   progress.onChange(() => {

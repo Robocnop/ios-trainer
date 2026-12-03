@@ -101,6 +101,13 @@ VITE_DISCORD_CLIENT_ID=1577389351191707759
 VITE_API_URL=https://ios-trainer-api.robocnop.workers.dev
 ```
 
+### Classement
+La vue « Classement » liste les utilisateurs connectés avec Discord. Barème, par exercice noté : `max(meilleur score sans plan, arrondi(meilleur score avec plan / 2))`. Un 100 sans plan vaut donc 100 points, un 100 avec plan 50. Les exercices `flash` n'ont pas de score et rapportent 0. `ExerciseRecord.bestByMode` garde le meilleur `{ score, time }` par mode ; un ancien record sans ce champ utilise `best` / `bestMode`. Le total est la somme, avec en plus le nombre d'exercices à 100 sans plan et le nombre d'exercices réussis.
+
+Le calcul est dans `worker/scoring.js` (JS pur, importé par le Worker et par le client, typé par `scoring.d.ts`). `GET /leaderboard` (tout utilisateur authentifié) renvoie au plus 100 entrées `{ id, name, avatar, points, parfaitsSansPlan, reussis, updatedAt }`, triées par points décroissants puis `updatedAt` croissant, sans jamais exposer la progression brute. Le score est calculé à la lecture à partir de `progress.data` (pas de changement de schéma). Avant l'affichage, le client envoie la progression locale en attente.
+
+Il faut redéployer le Worker (`npx wrangler deploy`) pour que le classement fonctionne en production. Limite : les scores viennent du client, il n'y a pas d'anti-triche côté serveur.
+
 ### API (Cloudflare Worker + D1)
 - Le Worker s'appelle `ios-trainer-api`, la base D1 `ios-trainer` et le schéma est dans `worker/schema.sql`.
 - Pour redéployer après une modification de `worker/worker.js` :

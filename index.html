@@ -61,6 +61,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
             <span>Progression</span>
           </button>
+          <button type="button" data-view="leaderboard">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" /><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" /></svg>
+            <span>Classement</span>
+          </button>
           <button type="button" data-view="admin" class="hidden" id="nav-admin">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" /><path d="M9 12l2 2 4-4" /></svg>
             <span>Admin</span>
@@ -121,6 +125,18 @@
           </header>
           <p id="io-status" class="muted small" role="status"></p>
           <div id="dashboard" class="dashboard"></div>
+        </section>
+
+        <section id="view-leaderboard" class="view hidden">
+          <header class="view-head">
+            <div>
+              <h1>Classement</h1>
+              <p class="muted">Sans plan = points pleins, avec plan = moitié des points. Seuls les exercices notés comptent.</p>
+            </div>
+            <button type="button" class="btn" id="leaderboard-refresh">Actualiser</button>
+          </header>
+          <p id="leaderboard-status" class="muted small" role="status"></p>
+          <div id="leaderboard-body" class="dashboard"></div>
         </section>
 
         <section id="view-admin" class="view hidden">

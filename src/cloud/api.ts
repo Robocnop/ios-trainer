@@ -18,6 +18,16 @@ export interface AdminUser extends Omit<Me, 'isAdmin'> {
   updatedAt: number | null;
 }
 
+export interface LeaderboardEntry {
+  id: string;
+  name: string;
+  avatar: string | null;
+  points: number;
+  parfaitsSansPlan: number;
+  reussis: number;
+  updatedAt: number;
+}
+
 export class AuthError extends Error {}
 export class OfflineError extends Error {}
 
@@ -42,6 +52,7 @@ export const api = {
   me: () => call<Me>('/me'),
   getProgress: () => call<{ data: ProgressData | null; updatedAt: number | null }>('/progress'),
   putProgress: (data: ProgressData) => call<{ ok: true }>('/progress', { method: 'PUT', body: JSON.stringify(data) }),
+  leaderboard: () => call<{ entries: LeaderboardEntry[] }>('/leaderboard'),
   adminUsers: () => call<{ users: AdminUser[] }>('/admin/users'),
 };
 

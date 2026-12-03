@@ -2,8 +2,11 @@
 // Aucun secret côté serveur : le navigateur obtient un jeton Discord (flux implicite, scope « identify »)
 // et le Worker vérifie ce jeton auprès de Discord, puis garde l'association en cache sous forme d'empreinte.
 
+import { computeScore } from './scoring.js';
+
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 const MAX_BODY = 256 * 1024;
+const LEADERBOARD_LIMIT = 100;
 const TOKEN_TTL = 10 * 60 * 1000;
 
 export function d1Store(db) {
@@ -39,6 +42,15 @@ export function d1Store(db) {
     },
     async putProgress(id, data, now) {
       await db.prepare('INSERT OR REPLACE INTO progress (user_id, data, updated_at) VALUES (?, ?, ?)').bind(id, data, now).run();
+    },
+    async listProgress() {
+      const r = await db
+        .prepare(
+          `SELECT u.id, u.username, u.global_name, u.avatar, p.data, p.updated_at
+           FROM progress p JOIN users u ON u.id = p.user_id`,
+        )
+        .all();
+      return r.results;
     },
     async listUsers() {
       const r = await db
@@ -134,6 +146,19 @@ export function createApp({ store, adminIds, origins, fetchUser, now = Date.now 
         await store.putProgress(userId, JSON.stringify(data), t);
         return reply(200, { ok: true, updatedAt: t });
       }
+    }
+
+    if (request.method === 'GET' && path === '/leaderboard') {
+      const rows = await store.listProgress();
+      const entries = rows.map((r) => ({
+        id: r.id,
+        name: r.global_name || r.username,
+        avatar: r.avatar,
+        ...computeScore(parse(r.data)),
+        updatedAt: r.updated_at,
+      }));
+      entries.sort((a, b) => b.points - a.points || a.updatedAt - b.updatedAt);
+      return reply(200, { entries: entries.slice(0, LEADERBOARD_LIMIT) });
     }
 
     if (request.method === 'GET' && path === '/admin/users') {
