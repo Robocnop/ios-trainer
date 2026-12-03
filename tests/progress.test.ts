@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { examScore, formatTime } from '../src/exercises/score';
 import { Device } from '../src/engine/device';
 import { Session } from '../src/engine/session';
 import { Coach } from '../src/learn/coach';
@@ -129,5 +130,72 @@ describe('coach et niveaux d’aide', () => {
     s.submit('no shutdown');
     coach.record(s.lastOutcome, false);
     expect(progress.get('shutdown')).toMatchObject({ helped: 1, ok: 0, box: 0 });
+  });
+});
+
+describe('score et meilleur score des exercices', () => {
+  const fresh = () => new Progress(memoryStore(), clock().now);
+
+  it('calcule le score en proportion d’objectifs atteints', () => {
+    expect(examScore([true, true, true])).toBe(100);
+    expect(examScore([true, false, false])).toBe(33);
+    expect(examScore([true, true, false])).toBe(67);
+    expect(examScore([false, false])).toBe(0);
+    expect(examScore([])).toBe(0);
+  });
+
+  it('formate le chrono en mm:ss', () => {
+    expect(formatTime(0)).toBe('00:00');
+    expect(formatTime(65_900)).toBe('01:05');
+    expect(formatTime(3_725_000)).toBe('62:05');
+  });
+
+  it('mémorise le premier résultat', () => {
+    const p = fresh();
+    p.recordExam('ex', { score: 50, mode: 'libre', timeMs: 9000 });
+    expect(p.data.exercises!.ex).toMatchObject({ status: 'echoue', best: 50, bestMode: 'libre', bestTime: 9000, lastScore: 50, attempts: 1 });
+  });
+
+  it('ne remplace le meilleur score que s’il est battu', () => {
+    const p = fresh();
+    p.recordExam('ex', { score: 80, mode: 'plan', timeMs: 5000 });
+    p.recordExam('ex', { score: 60, mode: 'libre', timeMs: 1000 });
+    expect(p.data.exercises!.ex).toMatchObject({ best: 80, bestMode: 'plan', bestTime: 5000, lastScore: 60, attempts: 2 });
+    p.recordExam('ex', { score: 90, mode: 'libre', timeMs: 7000 });
+    expect(p.bestScore('ex')).toBe(90);
+    expect(p.data.exercises!.ex.bestMode).toBe('libre');
+  });
+
+  it('à score égal, garde le temps le plus court', () => {
+    const p = fresh();
+    p.recordExam('ex', { score: 100, mode: 'plan', timeMs: 8000 });
+    p.recordExam('ex', { score: 100, mode: 'libre', timeMs: 12000 });
+    expect(p.data.exercises!.ex).toMatchObject({ bestMode: 'plan', bestTime: 8000 });
+    p.recordExam('ex', { score: 100, mode: 'libre', timeMs: 4000 });
+    expect(p.data.exercises!.ex).toMatchObject({ bestMode: 'libre', bestTime: 4000 });
+  });
+
+  it('une réussite à 100 reste acquise après un échec', () => {
+    const p = fresh();
+    p.recordExam('ex', { score: 100, mode: 'plan', timeMs: 1000 });
+    p.recordExam('ex', { score: 0, mode: 'libre', timeMs: 500 });
+    expect(p.exerciseStatus('ex')).toBe('reussi');
+    expect(p.bestScore('ex')).toBe(100);
+  });
+
+  it('recordExercise conserve les scores existants', () => {
+    const p = fresh();
+    p.recordExam('ex', { score: 70, mode: 'plan', timeMs: 1000 });
+    p.recordExercise('ex', false);
+    expect(p.bestScore('ex')).toBe(70);
+    expect(p.bestScore('autre')).toBeUndefined();
+  });
+
+  it('mémorise le mode d’examen et le restaure', () => {
+    const store = memoryStore();
+    const p = new Progress(store);
+    expect(p.examMode).toBe('plan');
+    p.examMode = 'libre';
+    expect(new Progress(store).examMode).toBe('libre');
   });
 });
