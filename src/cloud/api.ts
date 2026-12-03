@@ -18,6 +18,13 @@ export interface AdminUser extends Omit<Me, 'isAdmin'> {
   updatedAt: number | null;
 }
 
+export interface GuestVisit {
+  ip: string;
+  country: string | null;
+  userAgent: string | null;
+  createdAt: number;
+}
+
 export class AuthError extends Error {}
 export class OfflineError extends Error {}
 
@@ -43,7 +50,18 @@ export const api = {
   getProgress: () => call<{ data: ProgressData | null; updatedAt: number | null }>('/progress'),
   putProgress: (data: ProgressData) => call<{ ok: true }>('/progress', { method: 'PUT', body: JSON.stringify(data) }),
   adminUsers: () => call<{ users: AdminUser[] }>('/admin/users'),
+  adminGuests: () => call<{ guests: GuestVisit[] }>('/admin/guests'),
 };
+
+/** Signale une visite en mode invité. Sans jeton ; un échec ne bloque jamais l'accès. */
+export async function logGuestVisit(): Promise<void> {
+  if (!CONFIG.apiUrl) return;
+  try {
+    await fetch(CONFIG.apiUrl + '/guest', { method: 'POST' });
+  } catch {
+    /* serveur injoignable : on laisse entrer quand même */
+  }
+}
 
 export function avatarUrl(u: { id: string; avatar: string | null }, size = 64): string {
   if (u.avatar) return `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=${size}`;

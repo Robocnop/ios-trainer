@@ -1,6 +1,6 @@
 import '@xterm/xterm/css/xterm.css';
 import './style.css';
-import { api, AuthError, avatarUrl, displayName, type AdminUser, type Me } from './cloud/api';
+import { api, AuthError, avatarUrl, displayName, logGuestVisit, type AdminUser, type GuestVisit, type Me } from './cloud/api';
 import { consumeRedirect, currentToken, loginUrl, logout } from './cloud/auth';
 import { isConfigured } from './config';
 import { Device } from './engine/device';
@@ -23,7 +23,7 @@ interface Slot {
 }
 
 type View = 'console' | 'exercises' | 'progress' | 'admin';
-type SyncState = 'sync' | 'ok' | 'offline' | 'local';
+type SyncState = 'sync' | 'ok' | 'offline' | 'local' | 'guest';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -35,9 +35,11 @@ function storage(): Storage | null {
   }
 }
 
-const progress = new Progress(storage());
-const coach = new Coach(progress);
+// Créés au démarrage : en invité, la progression reste en mémoire et n'est jamais enregistrée.
+let progress: Progress;
+let coach: Coach;
 let me: Me | null = null;
+let guest = false;
 
 const slots: Slot[] = [
   { id: 'Router0', model: '2911', session: new Session(Device.router()) },
@@ -112,8 +114,16 @@ function renderUser(state: SyncState): void {
     ok: 'Progression enregistrée',
     offline: 'Hors ligne — enregistrée sur cet appareil',
     local: 'Mode local (sans compte)',
+    guest: 'Invité — progression non enregistrée',
   };
   const status = el('span', { class: `sync sync-${state}`, text: labels[state] });
+  if (state === 'guest') {
+    const login = el('button', { class: 'link', text: 'Se connecter avec Discord' });
+    login.type = 'button';
+    login.addEventListener('click', () => location.reload());
+    chip.replaceChildren(status, login);
+    return;
+  }
   if (!me) {
     chip.replaceChildren(status);
     return;
@@ -139,7 +149,7 @@ let applyingRemote = false;
 let pushTimer: number | undefined;
 
 function schedulePush(): void {
-  if (applyingRemote || !me) return;
+  if (applyingRemote || !me || guest) return;
   window.clearTimeout(pushTimer);
   pushTimer = window.setTimeout(async () => {
     try {
@@ -186,13 +196,22 @@ async function connect(): Promise<void> {
 /* ---------- Administration ---------- */
 
 let adminUsers: AdminUser[] = [];
+let adminGuests: GuestVisit[] | null = null;
 
 async function loadAdmin(): Promise<void> {
   const body = $('#admin-body');
   const status = $('#admin-status');
   status.textContent = 'Chargement…';
   try {
-    adminUsers = (await api.adminUsers()).users;
+    const [users, guests] = await Promise.all([
+      api.adminUsers(),
+      api.adminGuests().catch((e: unknown) => {
+        if (e instanceof AuthError) throw e;
+        return null;
+      }),
+    ]);
+    adminUsers = users.users;
+    adminGuests = guests?.guests ?? null;
     status.textContent = `Mis à jour à ${new Date().toLocaleTimeString('fr-FR')}.`;
     showAdminList();
   } catch (e) {
@@ -203,7 +222,7 @@ async function loadAdmin(): Promise<void> {
 }
 
 function showAdminList(): void {
-  renderAdminList($('#admin-body'), adminUsers, (u) =>
+  renderAdminList($('#admin-body'), adminUsers, adminGuests, (u) =>
     renderAdminDetail($('#admin-body'), u, () => showAdminList()),
   );
 }
@@ -227,7 +246,16 @@ function showLogin(message = ''): void {
   });
 }
 
-function startApp(): void {
+function startGuest(): void {
+  void logGuestVisit();
+  startApp(true);
+  renderUser('guest');
+}
+
+function startApp(asGuest = false): void {
+  guest = asGuest;
+  progress = new Progress(asGuest ? null : storage());
+  coach = new Coach(progress);
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
   exercises = new ExercisesView($('#ex-list'), $('#ex-work'), coach, progress);
@@ -301,6 +329,7 @@ function startApp(): void {
 }
 
 function boot(): void {
+  $('#guest-button').addEventListener('click', startGuest);
   const redirect = consumeRedirect();
   if (!isConfigured() && import.meta.env.DEV) {
     startApp();

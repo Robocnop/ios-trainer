@@ -5,6 +5,8 @@
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 const MAX_BODY = 256 * 1024;
 const TOKEN_TTL = 10 * 60 * 1000;
+const GUEST_RETENTION = 90 * 24 * 3600 * 1000;
+const GUEST_LIST_LIMIT = 500;
 
 export function d1Store(db) {
   return {
@@ -39,6 +41,19 @@ export function d1Store(db) {
     },
     async putProgress(id, data, now) {
       await db.prepare('INSERT OR REPLACE INTO progress (user_id, data, updated_at) VALUES (?, ?, ?)').bind(id, data, now).run();
+    },
+    async logGuest(g, now) {
+      await db.batch([
+        db.prepare('DELETE FROM guests WHERE created_at <= ?').bind(now - GUEST_RETENTION),
+        db.prepare('INSERT INTO guests (ip, country, user_agent, created_at) VALUES (?, ?, ?, ?)').bind(g.ip, g.country, g.userAgent, now),
+      ]);
+    },
+    async listGuests() {
+      const r = await db
+        .prepare('SELECT ip, country, user_agent, created_at FROM guests ORDER BY created_at DESC LIMIT ?')
+        .bind(GUEST_LIST_LIMIT)
+        .all();
+      return r.results;
     },
     async listUsers() {
       const r = await db
@@ -86,7 +101,7 @@ export function createApp({ store, adminIds, origins, fetchUser, now = Date.now 
       ? {
           'access-control-allow-origin': origin,
           'access-control-allow-headers': 'authorization, content-type',
-          'access-control-allow-methods': 'GET, PUT, OPTIONS',
+          'access-control-allow-methods': 'GET, PUT, POST, OPTIONS',
           'access-control-max-age': '86400',
           vary: 'origin',
         }
@@ -94,6 +109,22 @@ export function createApp({ store, adminIds, origins, fetchUser, now = Date.now 
     const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...cors } });
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+    const path = new URL(request.url).pathname.replace(/\/+$/, '');
+
+    // Accès invité : pas de compte ni de progression, on garde seulement une trace de la visite pour l'admin.
+    if (request.method === 'POST' && path === '/guest') {
+      if (!origins.includes(origin)) return reply(403, { error: 'forbidden_origin' });
+      await store.logGuest(
+        {
+          ip: request.headers.get('cf-connecting-ip') ?? 'inconnue',
+          country: request.cf?.country ?? request.headers.get('cf-ipcountry') ?? null,
+          userAgent: (request.headers.get('user-agent') ?? '').slice(0, 300) || null,
+        },
+        now(),
+      );
+      return reply(200, { ok: true });
+    }
 
     const auth = request.headers.get('authorization') ?? '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
@@ -112,7 +143,6 @@ export function createApp({ store, adminIds, origins, fetchUser, now = Date.now 
       userId = u.id;
     }
     const isAdmin = adminIds.includes(userId);
-    const path = new URL(request.url).pathname.replace(/\/+$/, '');
 
     if (request.method === 'GET' && path === '/me') {
       const u = await store.getUser(userId);
@@ -141,6 +171,14 @@ export function createApp({ store, adminIds, origins, fetchUser, now = Date.now 
       const rows = await store.listUsers();
       return reply(200, {
         users: rows.map((r) => ({ ...publicUser(r), isAdmin: adminIds.includes(r.id), progress: parse(r.data), updatedAt: r.updated_at })),
+      });
+    }
+
+    if (request.method === 'GET' && path === '/admin/guests') {
+      if (!isAdmin) return reply(403, { error: 'forbidden' });
+      const rows = await store.listGuests();
+      return reply(200, {
+        guests: rows.map((r) => ({ ip: r.ip, country: r.country, userAgent: r.user_agent, createdAt: r.created_at })),
       });
     }
 

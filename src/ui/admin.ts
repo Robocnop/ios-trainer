@@ -1,4 +1,4 @@
-import { avatarUrl, displayName, type AdminUser } from '../cloud/api';
+import { avatarUrl, displayName, type AdminUser, type GuestVisit } from '../cloud/api';
 import { COMMANDS } from '../engine/data';
 import { EXERCISES } from '../exercises/data';
 import { LEVEL_INFO } from '../learn/coach';
@@ -53,9 +53,76 @@ function identity(u: AdminUser, size: number): HTMLElement {
   );
 }
 
-export function renderAdminList(root: HTMLElement, users: AdminUser[], onOpen: (u: AdminUser) => void): void {
+/** Résumé lisible d'un user-agent : navigateur et système. */
+export function describeAgent(ua: string | null): string {
+  if (!ua) return '—';
+  const browser = /Edg\//.test(ua)
+    ? 'Edge'
+    : /OPR\//.test(ua)
+      ? 'Opera'
+      : /Firefox\//.test(ua)
+        ? 'Firefox'
+        : /Chrome\//.test(ua)
+          ? 'Chrome'
+          : /Safari\//.test(ua)
+            ? 'Safari'
+            : 'Autre';
+  const os = /Android/.test(ua)
+    ? 'Android'
+    : /iPhone|iPad/.test(ua)
+      ? 'iOS'
+      : /Windows/.test(ua)
+        ? 'Windows'
+        : /Mac OS X/.test(ua)
+          ? 'macOS'
+          : /Linux/.test(ua)
+            ? 'Linux'
+            : '';
+  return os ? `${browser} · ${os}` : browser;
+}
+
+function guestsCard(guests: GuestVisit[] | null): HTMLElement {
+  const card = el('section', { class: 'card' }, el('h2', { text: 'Invités' }));
+  if (!guests) {
+    card.append(el('p', { class: 'muted', text: 'Journal des invités indisponible (le Worker n’est peut-être pas encore à jour).' }));
+    return card;
+  }
+  if (!guests.length) {
+    card.append(el('p', { class: 'muted', text: 'Aucune visite en invité pour l’instant.' }));
+    return card;
+  }
+  const rows = el('tbody');
+  for (const g of guests) {
+    const agent = el('td', { text: describeAgent(g.userAgent) });
+    if (g.userAgent) agent.title = g.userAgent;
+    rows.append(
+      el(
+        'tr',
+        {},
+        el('td', { text: dateFmt.format(g.createdAt) }),
+        el('td', { class: 'mono', text: g.ip }),
+        el('td', { text: g.country ?? '—' }),
+        agent,
+      ),
+    );
+  }
+  const head = el('tr', {}, ...['Date', 'Adresse IP', 'Pays', 'Navigateur'].map((t) => el('th', { text: t })));
+  card.append(
+    el('p', { class: 'muted small', text: `${guests.length} visite(s), les plus récentes en premier. Conservées 90 jours.` }),
+    el('div', { class: 'table-wrap' }, el('table', { class: 'admin-table' }, el('thead', {}, head), rows)),
+  );
+  return card;
+}
+
+export function renderAdminList(
+  root: HTMLElement,
+  users: AdminUser[],
+  guests: GuestVisit[] | null,
+  onOpen: (u: AdminUser) => void,
+): void {
   const total = users.length;
   const active7 = users.filter((u) => Date.now() - u.lastSeen < 7 * 86400000).length;
+  const guests7 = guests ? String(guests.filter((g) => Date.now() - g.createdAt < 7 * 86400000).length) : '—';
   const stats = el(
     'div',
     { class: 'stat-grid' },
@@ -63,6 +130,7 @@ export function renderAdminList(root: HTMLElement, users: AdminUser[], onOpen: (
       ['Utilisateurs', String(total)],
       ['Actifs sur 7 jours', String(active7)],
       ['Exercices réussis (total)', String(users.reduce((n, u) => n + summarize(u).exercises, 0))],
+      ['Visites invité sur 7 jours', guests7],
     ].map(([label, value]) =>
       el('div', { class: 'stat' }, el('span', { class: 'stat-label', text: label }), el('span', { class: 'stat-value', text: value })),
     ),
@@ -104,7 +172,7 @@ export function renderAdminList(root: HTMLElement, users: AdminUser[], onOpen: (
     el('h2', { text: 'Utilisateurs' }),
     total ? el('div', { class: 'table-wrap' }, table) : el('p', { class: 'muted', text: 'Personne ne s’est encore connecté.' }),
   );
-  root.replaceChildren(stats, card);
+  root.replaceChildren(stats, card, guestsCard(guests));
 }
 
 export function renderAdminDetail(root: HTMLElement, u: AdminUser, onBack: () => void): void {

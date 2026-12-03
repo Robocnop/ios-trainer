@@ -32,7 +32,7 @@ saisie ──► terminal.ts ──► session.ts ──► parser.ts (abréviat
 | `src/learn/progress.ts` | Maîtrise par commande (boîtes de Leitner) et résultats des exercices, stockés dans le localStorage puis synchronisés. |
 | `src/learn/coach.ts` | Règles des niveaux d'aide : Tab, `?`, suggestion grise, aide masquée pour une commande maîtrisée. |
 | `src/cloud/` | Connexion Discord (flux implicite) et client de l'API. |
-| `worker/worker.js` | API Cloudflare (D1) : `/me`, `/progress`, `/admin/users`. |
+| `worker/worker.js` | API Cloudflare (D1) : `/me`, `/progress`, `/guest`, `/admin/users`, `/admin/guests`. |
 
 ## 2. Ajouter une commande
 
@@ -103,6 +103,11 @@ VITE_API_URL=https://ios-trainer-api.robocnop.workers.dev
   ```
 - Pour (re)créer les tables : `npx wrangler d1 execute ios-trainer --remote --file=schema.sql`.
 - Le Worker ne stocke aucun secret. Il vérifie chaque jeton Discord auprès de `discord.com/api/users/@me` et garde le résultat en cache 10 minutes, sous forme d'empreinte SHA-256.
+
+### Accès invité
+- Le bouton « Continuer en invité » ouvre l'app sans compte. La progression reste en mémoire et disparaît au rechargement : rien n'est écrit dans le navigateur ni sur le serveur.
+- À chaque entrée en invité, le site appelle `POST /guest` (sans jeton). Le Worker enregistre l'IP (`cf-connecting-ip`), le pays, le navigateur et l'heure dans la table `guests`. Seules les origines de `ALLOWED_ORIGINS` sont acceptées.
+- Les visites de plus de 90 jours sont supprimées automatiquement. L'onglet Administration affiche les 500 plus récentes (`GET /admin/guests`, réservé aux admins).
 
 ### Administrateurs
 Les ID Discord des admins sont dans `ADMIN_IDS` (`worker/wrangler.toml`), séparés par des virgules. Le compte admin actuel est `564871522750300160`. Il faut redéployer le Worker après une modification. La vérification est faite côté serveur : masquer l'onglet ne suffirait pas à protéger les données.

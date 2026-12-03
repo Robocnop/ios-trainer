@@ -29,8 +29,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.2 18a19.9 19.9 0 0 0 6 3l1.3-2a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12 0l.5.4a12.9 12.9 0 0 1-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.1-.9-9.5-3.5-13.6ZM8 15.3c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4Zm8 0c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4Z" /></svg>
           Se connecter avec Discord
         </a>
+        <button id="guest-button" type="button" class="btn-guest">Continuer en invité</button>
         <p id="login-message" class="login-message" role="status"></p>
         <p class="muted small">Seuls ton identifiant, ton pseudo et ton avatar Discord sont lus (permission « identify »). Ta progression est enregistrée sur ton compte.</p>
+        <p class="muted small">En invité, ta progression n’est pas enregistrée (elle est perdue en quittant la page) et ton adresse IP est conservée 90 jours pour les statistiques.</p>
       </div>
     </div>
 
@@ -127,7 +129,7 @@
           <header class="view-head">
             <div>
               <h1>Administration</h1>
-              <p class="muted">Utilisateurs connectés avec Discord et leur progression.</p>
+              <p class="muted">Utilisateurs connectés avec Discord, leur progression et les visites en invité.</p>
             </div>
             <button type="button" class="btn" id="admin-refresh">Actualiser</button>
           </header>
