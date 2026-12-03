@@ -19,7 +19,7 @@ import { isConfigured } from './config';
 import { Device } from './engine/device';
 import { Session } from './engine/session';
 import { Coach } from './learn/coach';
-import { Progress, type Level } from './learn/progress';
+import { expiringStore, Progress, STORAGE_KEY, type Level } from './learn/progress';
 import { renderAdminDetail, renderAdminList, type AdminActions } from './ui/admin';
 import { renderDashboard } from './ui/dashboard';
 import { ExercisesView } from './ui/exercises';
@@ -48,7 +48,8 @@ function storage(): Storage | null {
   }
 }
 
-// Créés au démarrage : en invité, la progression reste en mémoire et n'est jamais enregistrée.
+// Créés au démarrage : en invité, la progression reste sur l'appareil 24 h puis est effacée.
+const GUEST_TTL = 24 * 3600 * 1000;
 let progress: Progress;
 let coach: Coach;
 let me: Me | null = null;
@@ -166,9 +167,12 @@ function renderUser(state: SyncState): void {
     ok: 'Progression enregistrée',
     offline: 'Hors ligne — enregistrée sur cet appareil',
     local: 'Mode local (sans compte)',
-    guest: 'Invité — progression non enregistrée',
+    guest: 'Invité — progression gardée 24 h',
   };
   const status = el('span', { class: `sync sync-${state}`, text: labels[state] });
+  if (state === 'guest' && guestExpiry) {
+    status.title = `Effacée le ${new Date(guestExpiry).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`;
+  }
   if (state === 'guest') {
     const login = el('button', { class: 'link', text: 'Se connecter avec Discord' });
     login.type = 'button';
@@ -416,9 +420,23 @@ async function startGuest(): Promise<void> {
   startHeartbeat();
 }
 
+let guestExpiry: number | null = null;
+
+function guestStorage(): ReturnType<typeof expiringStore> | null {
+  const store = storage();
+  if (!store) return null;
+  const guestStore = expiringStore(store, 'ios-trainer:guest:', GUEST_TTL);
+  try {
+    guestExpiry = guestStore.expiresAt(STORAGE_KEY);
+  } catch {
+    guestExpiry = null;
+  }
+  return guestStore;
+}
+
 function startApp(asGuest = false): void {
   guest = asGuest;
-  progress = new Progress(asGuest ? null : storage());
+  progress = new Progress(asGuest ? guestStorage() : storage());
   coach = new Coach(progress);
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
@@ -440,6 +458,10 @@ function startApp(asGuest = false): void {
 
   progress.onChange(() => {
     if (view === 'progress') renderDashboard(dashboard, progress);
+    if (guest && guestExpiry === null) {
+      guestExpiry = Date.now() + GUEST_TTL;
+      renderUser('guest');
+    }
     schedulePush();
   });
 
