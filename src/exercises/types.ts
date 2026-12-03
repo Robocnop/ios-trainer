@@ -18,6 +18,8 @@ export type Check =
   | { type: 'ifaceIp'; iface: string; ip: string; mask: string }
   | { type: 'ifaceUp'; iface: string }
   | { type: 'enablePass'; value: string }
+  | { type: 'console'; password: string }
+  | { type: 'description'; iface: string }
   | { type: 'domain'; value: string }
   | { type: 'rsa'; min: number }
   | { type: 'sshVersion'; value: number }
