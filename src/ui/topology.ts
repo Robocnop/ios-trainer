@@ -124,7 +124,7 @@ export function renderTopology(
     if (editablePc && node instanceof PcHost && node.ip === null) g.append(svg('text', { x: 0, y: 66, class: 'topo-sub' }, 'IP à configurer'));
     if (node instanceof PcHost && node.ip !== null) {
       g.append(svg('text', { x: 0, y: 66, class: 'topo-sub' }, fmtIp(node.ip)));
-      if (node.gateway !== null) g.append(svg('text', { x: 0, y: 83, class: 'topo-sub' }, `gw ${fmtIp(node.gateway)}`));
+      if (node.gateway !== null && !world.exercise.passerellesCachees) g.append(svg('text', { x: 0, y: 83, class: 'topo-sub' }, `gw ${fmtIp(node.gateway)}`));
     }
     root.append(g);
   }

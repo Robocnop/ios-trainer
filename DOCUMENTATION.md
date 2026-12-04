@@ -31,6 +31,10 @@ saisie ──► terminal.ts ──► session.ts ──► parser.ts (abréviat
 | `src/engine/network.ts` | Topologie des scénarios : segments L2 (VLAN et trunk), routage, NAT overload, ping avec ARP. |
 | `src/exam/result.ts` | Examen au résultat : sujets sans valeur imposée, exigences vérifiables, solutions d'exemple. |
 | `src/ui/report.ts` | Rapport d'examen imprimable (note, schéma SVG final, correction, configuration de l'élève, solution). `buildReportHtml` est pure et testée ; `printReport` l'affiche dans une iframe cachée et appelle `print()` (« Enregistrer au format PDF »). Bouton « Exporter en PDF » après la remise ou l'abandon, pour les deux types d'examen. |
+| `src/ipcalc/calc.ts` | Calculs IPv4 purs (méthode du cours « Adressage IPv4 ») : `analyse` (masque, wildcard, réseau, broadcast, plage, octet intéressant, taille de bloc, classe, qualification, étapes de la méthode), `prefixForHosts`, `split`, `vlsm`, `aggregate`, `overlaps`, `direct`, `longestMatch`, `pcProblem`. |
+| `src/ipcalc/questions.ts` | Questions de calcul générées par graine (15 types en 4 groupes) avec correction champ par champ et indice ciblé. |
+| `src/ipcalc/explain.ts` | Explication des erreurs d'adressage IOS (`Bad mask`, `overlaps with`, `%Inconsistent address and mask`) et plan d'adressage d'un équipement, pour le panneau de la console. |
+| `src/ui/ipcalc.ts` | Vue « Calcul IP » : calculatrice, entraînement par séries, mémo. |
 | `src/engine/pcconfig.ts` | Validation et application de la configuration IP d'un PC. |
 | `src/learn/progress.ts` | Maîtrise par commande (boîtes de Leitner) et résultats des exercices, stockés dans le localStorage puis synchronisés. |
 | `src/learn/coach.ts` | Règles des niveaux d'aide : Tab, `?`, suggestion grise, aide masquée pour une commande maîtrisée. |
@@ -102,6 +106,17 @@ Onglet « Examen », type « Au résultat (libre) » (l'autre type, « Situation
 - **Correction** : à la remise, `gradeResult` envoie de vrais pings des PC vers le serveur (remplissage des tables NAT), puis évalue chaque exigence. La note est la proportion d'exigences acquises, sur 100. Après la remise, le détail liste ce qui manque et la « proposition de solution » est présentée comme un exemple parmi d'autres.
 - **Classement** : un examen complet (tous les thèmes) enregistre son score avec `progress.recordExam('resultat', { mode: 'libre' })` ; le meilleur score est conservé. Un examen ciblé n'est pas compté. L'examen situationnel n'enregistre rien.
 - **Ajouter une exigence** : dans `generateResultExam`, appeler `need(thème, texte, verify)` sous la condition qui la rend pertinente. Si elle demande de la configuration, ajouter les lignes correspondantes dans `solve()` (la fonction qui produit une solution à partir d'un tirage) ; `tests/result.test.ts` vérifie alors que les deux solutions de chaque sujet obtiennent 100 et qu'une copie vide n'obtient pas 100. Une exigence ne doit dépendre d'aucune valeur choisie par l'étudiant : elle s'appuie sur l'état réel (ping, VLAN d'un port, table NAT…).
+
+### Calcul IP
+Onglet « Calcul IP » (`#ip`, ou `#ip/<adresse/préfixe>` pour ouvrir directement une analyse), fondé sur le cours *Adressage IPv4* (A. Chapaux). Les deux parties du site s'appuient l'une sur l'autre.
+
+- **Calculatrice** : saisie `a.b.c.d/n`, `a.b.c.d m.m.m.m` ou `a.b.c.d/m.m.m.m`. Affiche le résultat, le binaire (bits réseau et hôte, octet intéressant encadré), les 9 étapes de la méthode, les blocs de l'octet intéressant et l'encadré **Côté Cisco** (`ip address`, `ip route`, `access-list` avec wildcard, et l'erreur IOS qu'on obtiendrait sur une adresse réseau ou de broadcast). Option « Cacher les résultats » pour calculer d'abord. Plus un comparateur « même réseau ou routeur ? » et un planificateur VLSM (du plus grand au plus petit).
+- **Entraînement** : séries de 10 questions tirées parmi les types cochés (`generateSeries(types, graine)`), deux modes : *avec méthode* (méthode consultable avant de répondre) et *sans aide*. Chaque champ est corrigé avec un indice ciblé (par exemple « bonne taille de bloc mais mauvais multiple », « c'est la wildcard, pas le masque », « IOS n'accepte pas /n »). Les commandes IOS sont acceptées abrégées (`ip add`, `access`…).
+- **Maîtrise** : chaque type de question a une boîte de Leitner sous la clé `ip:<type>` (dans `commands`, comme les commandes) ; une réponse juste sans avoir ouvert la méthode compte « sans aide ». Une série où **tous les types** sont cochés est enregistrée comme `ipcalc-serie` via `recordExam` et compte pour le classement (même barème que les exercices) ; une série ciblée ne compte pas.
+- **Console** : `Session` garde `lastInput` / `lastOutput`. En modes Guidé et Entraînement, le panneau affiche « Adressage IP » : l'explication de la dernière erreur d'adressage IOS (avec un bouton vers la calculatrice) et le réseau, le broadcast et la plage de chaque interface adressée (cliquables). Rien en mode Examen.
+- **Examen situationnel, thème « Calcul d'adressage »** : l'énoncé ne donne plus les passerelles, les réseaux des routes, les liaisons /30 complètes ni les wildcards ; seulement l'adresse et le masque des PC (en /n ou en décimal pointé selon le réseau) et des consignes du type « la dernière adresse utilisable du réseau des PC ». Les critères correspondants sont notés dans la compétence « Calcul d'adressage ». Choisi seul, ce thème ajoute l'adressage. Les passerelles ne sont pas affichées sur la topologie (`Exercise.passerellesCachees`). Absent de l'examen au résultat, où l'adressage est déjà libre.
+- **Exercices** : `t-calcul-route`, `t-calcul-acl`, `s-calcul-vlsm` (plan VLSM à retrouver, passerelles cachées) et `s-calcul-masque` (dépannage d'un masque d'interface).
+- **Ajouter un type de question** : écrire un générateur `(d: Dice, seed) => Question` dans `src/ipcalc/questions.ts`, l'ajouter à `QTYPES` et `GENERATORS`. `tests/ipcalc-questions.test.ts` vérifie automatiquement, sur 300 graines, que la réponse attendue est acceptée, que les choix la contiennent et que les énoncés varient. Les commandes attendues et les erreurs IOS annoncées sont rejouées dans le moteur du simulateur.
 
 ### Export PDF d'un examen
 Après « Rendre ma copie » ou « Abandonner », l'écran de fin des deux types d'examen propose « Exporter en PDF ». `buildReportHtml` (`src/ui/report.ts`, fonction pure testée dans `tests/report.test.ts`) construit un document A4 à fond blanc :
@@ -225,7 +240,8 @@ Le cours PDF n'est distribué qu'aux membres de l'APM. Le champ optionnel `apm` 
 
 ## 10. Tests
 
-`npm test` lance environ 850 tests Vitest, dont :
+`npm test` lance environ 900 tests Vitest, dont :
+- `tests/ipcalc.test.ts` : les 16 exercices corrigés du cours *Adressage IPv4* servent de référence au moteur de calcul, plus 2000 adresses aléatoires ;
 - `tests/fuzz.test.ts` : chaque commande de `commands.json`, sur routeur et switch, dans les 7 modes (exemple, abréviations, `no`, `?`, Tab, arguments manquants ou invalides, majuscules), plus 240 séquences aléatoires reproductibles. Invariants : aucune exception, prompt et mode cohérents, `show running-config` toujours calculable ;
 - `tests/bugs.test.ts` : non-régressions de la chasse aux bugs (fusion des scores, liste de VLANs, cas réseau limites, données corrompues) ;
 - `tests/result.test.ts` : pour 120 combinaisons de thèmes, les deux solutions de chaque sujet « au résultat » obtiennent 100, une copie vide non ;

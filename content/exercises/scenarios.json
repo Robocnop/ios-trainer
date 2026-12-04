@@ -180,5 +180,265 @@
       ]
     },
     "explication": "Sans NAT, le serveur répondrait à 192.168.1.10, une adresse privée que le FAI ne sait pas router. Avec l'overload, PC1 sort avec l'adresse 203.0.113.1 de G0/1 et la réponse revient au routeur, qui la retraduit."
+  },
+  {
+    "id": "s-calcul-vlsm",
+    "passerellesCachees": true,
+    "type": "scenario",
+    "titre": "Plan VLSM : retrouver les passerelles",
+    "theme": "interfaces-routeur",
+    "source": "p. 2-4",
+    "consigne": "Le plan d'adressage découpe `192.168.50.0/24` en VLSM. Les PC sont déjà configurés :\n\n- **PC1** `192.168.50.37` masque `255.255.255.128`\n- **PC2** `192.168.50.140` /26\n- **PC3** `192.168.50.205` /27\n\n**À faire**, en calculant chaque réseau :\n\n- sur R1 et R2, chaque interface LAN prend la **dernière adresse utilisable** du réseau de son PC (c'est sa passerelle)\n- liaison R1 ↔ R2 : le /30 qui suit, `192.168.50.224/30` (R1 = première adresse utilisable, R2 = dernière)\n- routes : R1 vers le LAN de PC3, R2 en **route par défaut** vers R1\n\nClique sur un routeur pour ouvrir sa CLI.",
+    "devices": [
+      {
+        "id": "PC1",
+        "kind": "pc",
+        "x": 80,
+        "y": 70,
+        "ip": "192.168.50.37",
+        "mask": "255.255.255.128",
+        "gateway": "192.168.50.126"
+      },
+      {
+        "id": "PC2",
+        "kind": "pc",
+        "x": 80,
+        "y": 250,
+        "ip": "192.168.50.140",
+        "mask": "255.255.255.192",
+        "gateway": "192.168.50.190"
+      },
+      {
+        "id": "R1",
+        "kind": "router",
+        "x": 290,
+        "y": 160,
+        "hostname": "R1"
+      },
+      {
+        "id": "R2",
+        "kind": "router",
+        "x": 510,
+        "y": 160,
+        "hostname": "R2"
+      },
+      {
+        "id": "PC3",
+        "kind": "pc",
+        "x": 710,
+        "y": 160,
+        "ip": "192.168.50.205",
+        "mask": "255.255.255.224",
+        "gateway": "192.168.50.222"
+      }
+    ],
+    "links": [
+      [
+        "PC1:FastEthernet0",
+        "R1:GigabitEthernet0/0"
+      ],
+      [
+        "PC2:FastEthernet0",
+        "R1:GigabitEthernet0/1"
+      ],
+      [
+        "R1:GigabitEthernet0/2",
+        "R2:GigabitEthernet0/2"
+      ],
+      [
+        "R2:GigabitEthernet0/0",
+        "PC3:FastEthernet0"
+      ]
+    ],
+    "objectifs": [
+      {
+        "texte": "R1 G0/0 : dernière adresse de 192.168.50.0/25",
+        "check": {
+          "device": "R1",
+          "type": "ifaceIp",
+          "iface": "GigabitEthernet0/0",
+          "ip": "192.168.50.126",
+          "mask": "255.255.255.128"
+        }
+      },
+      {
+        "texte": "R1 G0/1 : dernière adresse de 192.168.50.128/26",
+        "check": {
+          "device": "R1",
+          "type": "ifaceIp",
+          "iface": "GigabitEthernet0/1",
+          "ip": "192.168.50.190",
+          "mask": "255.255.255.192"
+        }
+      },
+      {
+        "texte": "R1 G0/2 : 192.168.50.225/30",
+        "check": {
+          "device": "R1",
+          "type": "ifaceIp",
+          "iface": "GigabitEthernet0/2",
+          "ip": "192.168.50.225",
+          "mask": "255.255.255.252"
+        }
+      },
+      {
+        "texte": "R2 G0/2 : 192.168.50.226/30",
+        "check": {
+          "device": "R2",
+          "type": "ifaceIp",
+          "iface": "GigabitEthernet0/2",
+          "ip": "192.168.50.226",
+          "mask": "255.255.255.252"
+        }
+      },
+      {
+        "texte": "R2 G0/0 : dernière adresse de 192.168.50.192/27",
+        "check": {
+          "device": "R2",
+          "type": "ifaceIp",
+          "iface": "GigabitEthernet0/0",
+          "ip": "192.168.50.222",
+          "mask": "255.255.255.224"
+        }
+      },
+      {
+        "texte": "R1 connaît 192.168.50.192/27",
+        "check": {
+          "device": "R1",
+          "type": "route",
+          "net": "192.168.50.192",
+          "mask": "255.255.255.224",
+          "nextHop": "192.168.50.226"
+        }
+      },
+      {
+        "texte": "R2 : route par défaut via R1",
+        "check": {
+          "device": "R2",
+          "type": "route",
+          "net": "0.0.0.0",
+          "mask": "0.0.0.0",
+          "nextHop": "192.168.50.225"
+        }
+      },
+      {
+        "texte": "PC1 joint PC2 (ping)",
+        "check": {
+          "type": "ping",
+          "from": "PC1",
+          "to": "192.168.50.140"
+        }
+      },
+      {
+        "texte": "PC1 joint PC3 (ping)",
+        "check": {
+          "type": "ping",
+          "from": "PC1",
+          "to": "192.168.50.205"
+        }
+      }
+    ],
+    "correction": {
+      "R1": [
+        "enable",
+        "configure terminal",
+        "interface GigabitEthernet0/0",
+        "ip address 192.168.50.126 255.255.255.128",
+        "no shutdown",
+        "interface GigabitEthernet0/1",
+        "ip address 192.168.50.190 255.255.255.192",
+        "no shutdown",
+        "interface GigabitEthernet0/2",
+        "ip address 192.168.50.225 255.255.255.252",
+        "no shutdown",
+        "exit",
+        "ip route 192.168.50.192 255.255.255.224 192.168.50.226"
+      ],
+      "R2": [
+        "enable",
+        "configure terminal",
+        "interface GigabitEthernet0/0",
+        "ip address 192.168.50.222 255.255.255.224",
+        "no shutdown",
+        "interface GigabitEthernet0/2",
+        "ip address 192.168.50.226 255.255.255.252",
+        "no shutdown",
+        "exit",
+        "ip route 0.0.0.0 0.0.0.0 192.168.50.225"
+      ]
+    },
+    "explication": "PC1 : /25, bloc de 128 → réseau .0, broadcast .127, dernière adresse .126. PC2 : /26, bloc de 64 → réseau .128, broadcast .191, dernière .190. PC3 : /27, bloc de 32 → réseau .192, broadcast .223, dernière .222. La liaison .224/30 offre .225 et .226. La route de R1 vise le réseau de PC3 (192.168.50.192/27), pas l'adresse du PC."
+  },
+  {
+    "id": "s-calcul-masque",
+    "type": "scenario",
+    "titre": "Le PC ne joint pas sa passerelle",
+    "theme": "interfaces-routeur",
+    "source": "p. 2, p. 4",
+    "consigne": "**PC1** (`192.168.10.200`, masque `255.255.255.0`, passerelle `192.168.10.1`) n'arrive pas à pinguer **R1**, alors que le câble et l'interface sont bons.\n\nCompare le réseau du PC et celui de l'interface de R1 (`show running-config`), trouve l'erreur de **masque** et corrige-la côté routeur.",
+    "devices": [
+      {
+        "id": "PC1",
+        "kind": "pc",
+        "x": 150,
+        "y": 160,
+        "ip": "192.168.10.200",
+        "mask": "255.255.255.0",
+        "gateway": "192.168.10.1"
+      },
+      {
+        "id": "R1",
+        "kind": "router",
+        "x": 450,
+        "y": 160,
+        "hostname": "R1",
+        "setup": [
+          "enable",
+          "configure terminal",
+          "hostname R1",
+          "interface GigabitEthernet0/0",
+          "ip address 192.168.10.1 255.255.255.128",
+          "no shutdown",
+          "end",
+          "disable"
+        ]
+      }
+    ],
+    "links": [
+      [
+        "PC1:FastEthernet0",
+        "R1:GigabitEthernet0/0"
+      ]
+    ],
+    "objectifs": [
+      {
+        "texte": "R1 G0/0 en 192.168.10.1/24, comme le LAN",
+        "check": {
+          "device": "R1",
+          "type": "ifaceIp",
+          "iface": "GigabitEthernet0/0",
+          "ip": "192.168.10.1",
+          "mask": "255.255.255.0"
+        }
+      },
+      {
+        "texte": "PC1 joint R1 (ping)",
+        "check": {
+          "type": "ping",
+          "from": "PC1",
+          "to": "192.168.10.1"
+        }
+      }
+    ],
+    "correction": {
+      "R1": [
+        "enable",
+        "show running-config",
+        "configure terminal",
+        "interface GigabitEthernet0/0",
+        "ip address 192.168.10.1 255.255.255.0"
+      ]
+    },
+    "explication": "Avec 255.255.255.128, R1 est dans 192.168.10.0/25 (.0 à .127) : pour lui, 192.168.10.200 est dans un autre réseau. Le PC, en /24, se croit dans 192.168.10.0/24. Les deux doivent utiliser le même masque : 255.255.255.0."
   }
 ]

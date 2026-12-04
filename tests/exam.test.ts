@@ -44,6 +44,25 @@ describe('examen situationnel', () => {
     expect(s.criteria.some((c) => c.competence === 'connectivite')).toBe(true);
   });
 
+  it('calcul d’adressage : l’énoncé ne donne ni passerelle, ni réseau de route, ni wildcard', () => {
+    for (let seed = 1; seed < 400; seed += 3) {
+      const s = generateExam(ALL, seed);
+      const text = s.exercise.consigne;
+      expect(text).toContain('Plan d’adressage à calculer');
+      expect(s.exercise.passerellesCachees).toBe(true);
+      const hidden = s.criteria.filter((c) => c.competence === 'calcul');
+      expect(hidden.length).toBeGreaterThan(0);
+      for (const c of hidden) {
+        const ck = c.check;
+        if (ck.type === 'ifaceIp' && ck.mask !== '255.255.255.252' && !ck.iface.startsWith('Vlan')) expect(text, `${seed} ${c.texte}`).not.toContain(`\`${ck.ip}\``);
+        if (ck.type === 'route' && ck.net !== '0.0.0.0') expect(text, `${seed} ${c.texte}`).not.toContain(`${ck.net}/`);
+        if (ck.type === 'acl') expect(text, `${seed} ${c.texte}`).not.toContain(ck.wildcard);
+      }
+    }
+    // Choisi seul, le calcul ajoute l'adressage pour avoir quelque chose à calculer.
+    expect(generateExam(['calcul'], 5).topics).toEqual(['adressage', 'calcul']);
+  });
+
   const cases = subsets(140).flatMap((topics, i) => [0, 1].map((k) => ({ topics, seed: 1 + i * 7919 + k * 104729 })));
   it.each(cases)('sujet $seed ($topics) : faisable et noté correctement', ({ topics, seed }) => {
     const subject = generateExam(topics, seed);

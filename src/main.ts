@@ -25,6 +25,7 @@ import { renderAdminDetail, renderAdminList, type AdminActions } from './ui/admi
 import { renderDashboard } from './ui/dashboard';
 import { ExamView } from './ui/exam';
 import { ExercisesView } from './ui/exercises';
+import { IpCalcView } from './ui/ipcalc';
 import { renderLeaderboard } from './ui/leaderboard';
 import { createKeybar } from './ui/keybar';
 import { el, renderPanel } from './ui/panel';
@@ -38,8 +39,8 @@ interface Slot {
   pane?: HTMLElement;
 }
 
-type View = 'console' | 'exercises' | 'exam' | 'progress' | 'leaderboard' | 'admin';
-const VIEWS: View[] = ['console', 'exercises', 'exam', 'progress', 'leaderboard', 'admin'];
+type View = 'console' | 'exercises' | 'exam' | 'ip' | 'progress' | 'leaderboard' | 'admin';
+const VIEWS: View[] = ['console', 'exercises', 'exam', 'ip', 'progress', 'leaderboard', 'admin'];
 type SyncState = 'sync' | 'ok' | 'offline' | 'local' | 'guest' | 'merged';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -76,8 +77,15 @@ const levelInputs = [...document.querySelectorAll<HTMLInputElement>('input[name=
 const navButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-view]')];
 let exercises: ExercisesView | null = null;
 let exam: ExamView | null = null;
+let ipcalc: IpCalcView | null = null;
 
-const refreshPanel = () => renderPanel(panel, coach, active.session, lastLine);
+/** Ouvre la calculatrice IP sur une saisie (bouton « Pourquoi ? » de la console). */
+function openCalc(input: string): void {
+  ipcalc?.openCalc(input);
+  setView('ip');
+}
+
+const refreshPanel = () => renderPanel(panel, coach, active.session, lastLine, openCalc);
 
 function select(slot: Slot): void {
   active = slot;
@@ -90,11 +98,17 @@ function select(slot: Slot): void {
     slot.pane = document.createElement('div');
     slot.pane.className = 'terminal-pane';
     host.append(slot.pane);
-    slot.term = new CliTerminal(slot.pane, slot.session, coach, (line) => {
-      if (slot !== active) return;
-      lastLine = line;
-      refreshPanel();
-    });
+    slot.term = new CliTerminal(
+      slot.pane,
+      slot.session,
+      coach,
+      (line) => {
+        if (slot !== active) return;
+        lastLine = line;
+        refreshPanel();
+      },
+      () => slot === active && refreshPanel(),
+    );
   }
   slot.term!.fit();
   slot.term!.refresh();
@@ -124,6 +138,7 @@ function setView(next: View): void {
   }
   if (next === 'leaderboard') void loadLeaderboard();
   if (next === 'exam') exam!.focus();
+  if (next === 'ip') ipcalc!.focus();
   if (next === 'admin') void loadAdmin();
   saveRoute();
 }
@@ -158,6 +173,11 @@ function restoreRoute(): void {
   if (name === 'exercises') {
     setView('exercises');
     if (id) exercises!.openById(id);
+    return;
+  }
+  if (name === 'ip') {
+    if (id) ipcalc!.openCalc(decodeURIComponent(id));
+    setView('ip');
     return;
   }
   // L'admin n'est accessible qu'une fois le compte vérifié par le serveur (voir connect()).
@@ -544,6 +564,7 @@ function startApp(asGuest = false): void {
   $('#app').classList.remove('hidden');
   exercises = new ExercisesView($('#ex-list'), $('#ex-work'), coach, progress, saveRoute);
   exam = new ExamView($('#exam-root'), progress, () => (me ? displayName(me) : 'Invité / mode local'));
+  ipcalc = new IpCalcView($('#ipcalc-root'), progress);
   // Un examen en cours est perdu au rechargement : le navigateur demande confirmation.
   window.addEventListener('beforeunload', (e) => {
     if (exam?.inProgress) e.preventDefault();

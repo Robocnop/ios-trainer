@@ -1,4 +1,5 @@
 import type { Session } from '../engine/session';
+import { deviceAddressing, explainIosError } from '../ipcalc/explain';
 import { displaySyntax, LEVEL_INFO, type Coach } from '../learn/coach';
 import { MASTERED_BOX, type Status } from '../learn/progress';
 
@@ -48,12 +49,53 @@ function shortcuts(): HTMLElement {
   return el('div', {}, el('h2', { text: 'Raccourcis' }), dl);
 }
 
-export function renderPanel(root: HTMLElement, coach: Coach, session: Session, line: string): void {
+/**
+ * Lien console → calcul IP : explication de la dernière erreur d'adressage IOS et plan d'adressage de
+ * l'équipement. Absent en mode Examen (aucune aide).
+ */
+function ipSection(session: Session, onCalc?: (input: string) => void): HTMLElement | null {
+  const why = explainIosError(session.lastInput, session.lastOutput, session.device);
+  const rows = deviceAddressing(session.device);
+  if (!why && !rows.length) return null;
+  const box = el('div', { class: 'panel-ip' }, el('h2', { text: 'Adressage IP' }));
+  if (why) {
+    const card = el('div', { class: 'panel-why' }, el('strong', { text: why.titre }), ...why.lignes.map((l) => el('p', { text: l })));
+    if (why.calc && onCalc) {
+      const b = el('button', { class: 'btn btn-sm', text: 'Ouvrir dans la calculatrice' });
+      b.type = 'button';
+      b.addEventListener('click', () => onCalc(why.calc!));
+      card.append(b);
+    }
+    box.append(card);
+  }
+  if (rows.length) {
+    const list = el('ul', { class: 'panel-ifaces' });
+    for (const r of rows) {
+      const item = el(
+        'li',
+        {},
+        el('code', { text: `${r.iface} ${r.cidr}` }),
+        el('span', { class: 'muted small', text: `réseau ${r.network} · broadcast ${r.broadcast} · hôtes ${r.range}` }),
+      );
+      if (onCalc) {
+        item.title = 'Ouvrir dans la calculatrice IP';
+        item.classList.add('clickable');
+        item.addEventListener('click', () => onCalc(r.cidr));
+      }
+      list.append(item);
+    }
+    box.append(list);
+  }
+  return box;
+}
+
+export function renderPanel(root: HTMLElement, coach: Coach, session: Session, line: string, onCalc?: (input: string) => void): void {
   const level = coach.level;
   const head = el('div', { class: 'panel-level' }, el('h2', { text: `Mode ${LEVEL_INFO[level].label}` }));
   head.append(el('p', { class: 'muted', text: LEVEL_INFO[level].detail }));
+  const ip = level === 'examen' ? null : ipSection(session, onCalc);
   if (level !== 'guide') {
-    root.replaceChildren(head, shortcuts());
+    root.replaceChildren(head, ...(ip ? [ip] : []), shortcuts());
     return;
   }
   const body = el('div', { class: 'panel-guide' }, el('h2', { text: 'Commandes possibles' }));
@@ -89,5 +131,5 @@ export function renderPanel(root: HTMLElement, coach: Coach, session: Session, l
     else body.append(list);
     if (ranked.length > 5) body.append(el('p', { class: 'muted', text: `… et ${ranked.length - 5} autres.` }));
   }
-  root.replaceChildren(head, body, shortcuts());
+  root.replaceChildren(head, body, ...(ip ? [ip] : []), shortcuts());
 }

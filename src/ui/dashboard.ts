@@ -1,5 +1,6 @@
 import { COMMANDS, THEMES } from '../engine/data';
 import { EXERCISES, TYPE_INFO } from '../exercises/data';
+import { QTYPES } from '../ipcalc/questions';
 import { commandLabel } from '../learn/coach';
 import { MASTERED_BOX, type Progress, type Status } from '../learn/progress';
 import { el, STATUS_LABEL, statusChip } from './panel';
@@ -65,6 +66,31 @@ export function renderDashboard(root: HTMLElement, progress: Progress): void {
   }
   const exCard = el('section', { class: 'card' }, el('h2', { text: 'Exercices' }), exGrid);
 
+  const ipIds = QTYPES.map((t) => `ip:${t.id}`);
+  const ipCounts = countBy(progress, ipIds);
+  const ipRows = el('div', { class: 'stat-grid' });
+  for (const t of QTYPES) {
+    const p = progress.get(`ip:${t.id}`);
+    ipRows.append(
+      el(
+        'div',
+        { class: 'stat' },
+        el('span', { class: 'stat-label', text: t.label }),
+        statusChip(progress.status(`ip:${t.id}`)),
+        el('span', { class: 'muted small', text: p ? `${p.ok + p.helped} réussies · ${p.errors} erreurs` : 'jamais fait' }),
+      ),
+    );
+  }
+  const best = progress.bestScore('ipcalc-serie');
+  const ipCard = el(
+    'section',
+    { class: 'card' },
+    el('h2', { text: 'Calcul IP' }),
+    bar(ipCounts, ipIds.length),
+    el('p', { class: 'muted small', text: `${ipCounts.maitrise}/${ipIds.length} types maîtrisés${best === undefined ? '' : ` · meilleure série complète : ${best}/100`}` }),
+    ipRows,
+  );
+
   const refs = progress.showCourseRefs;
   const themes = THEMES.map((t) => {
     const cmds = COMMANDS.filter((c) => c.theme === t.id);
@@ -119,5 +145,5 @@ export function renderDashboard(root: HTMLElement, progress: Progress): void {
     return details;
   });
 
-  root.replaceChildren(summary, exCard, ...themes);
+  root.replaceChildren(summary, exCard, ipCard, ...themes);
 }
