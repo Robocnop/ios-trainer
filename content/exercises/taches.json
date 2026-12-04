@@ -246,5 +246,68 @@
     ],
     "correction": ["enable", "configure terminal", "interface GigabitEthernet0/1", "speed 1000", "duplex full", "no shutdown"],
     "explication": "Sur un switch, les ports sont actifs par défaut ; « no shutdown » ne change rien mais ne fait pas de mal."
+  },
+  {
+    "id": "t-calcul-route",
+    "type": "tache",
+    "titre": "Calculer le réseau d'une route statique",
+    "theme": "routage-statique",
+    "source": "p. 2",
+    "appareil": "router",
+    "setup": [
+      "enable",
+      "configure terminal",
+      "hostname R1",
+      "interface GigabitEthernet0/1",
+      "ip address 10.0.0.1 255.255.255.252",
+      "no shutdown",
+      "end",
+      "disable"
+    ],
+    "consigne": "Derrière **R2** (`10.0.0.2`) se trouve un serveur en `172.16.18.45/20`.\n\nAjoute sur R1 la **route statique** vers **tout le réseau** de ce serveur. Calcule d'abord l'adresse réseau et le masque : IOS refuse une adresse d'hôte (« %Inconsistent address and mask »).",
+    "objectifs": [
+      {
+        "texte": "R1 connaît 172.16.16.0/20 via 10.0.0.2",
+        "check": {
+          "type": "route",
+          "net": "172.16.16.0",
+          "mask": "255.255.240.0",
+          "nextHop": "10.0.0.2"
+        }
+      }
+    ],
+    "correction": [
+      "enable",
+      "configure terminal",
+      "ip route 172.16.16.0 255.255.240.0 10.0.0.2"
+    ],
+    "explication": "/20 = 255.255.240.0 : l'octet intéressant est le troisième, bloc de 256 − 240 = 16. 18 est dans le bloc 16–31, donc le réseau est 172.16.16.0. Une route vise toujours l'adresse du réseau (bits hôte à 0)."
+  },
+  {
+    "id": "t-calcul-acl",
+    "type": "tache",
+    "titre": "Calculer la wildcard d'une ACL",
+    "theme": "nat",
+    "source": "p. 3",
+    "appareil": "router",
+    "setup": [],
+    "consigne": "Le LAN des élèves contient le poste `192.168.10.34/27`.\n\nCrée l'**ACL standard 10** qui autorise **tout ce réseau** (elle servira au NAT). Calcule l'adresse réseau et la **wildcard**.",
+    "objectifs": [
+      {
+        "texte": "ACL 10 autorise 192.168.10.32 0.0.0.31",
+        "check": {
+          "type": "acl",
+          "list": 10,
+          "net": "192.168.10.32",
+          "wildcard": "0.0.0.31"
+        }
+      }
+    ],
+    "correction": [
+      "enable",
+      "configure terminal",
+      "access-list 10 permit 192.168.10.32 0.0.0.31"
+    ],
+    "explication": "/27 = 255.255.255.224, bloc de 32 : 34 est dans le bloc 32–63, réseau 192.168.10.32. La wildcard est l'inverse du masque : 255 − 224 = 31, soit 0.0.0.31."
   }
 ]

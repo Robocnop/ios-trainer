@@ -50,6 +50,9 @@ export class Session {
   pending: Pending | null = null;
   readonly events: CommandEvent[] = [];
   lastOutcome: Outcome | null = null;
+  /** Dernière ligne soumise et sa sortie (explication des erreurs d'adressage dans le panneau). */
+  lastInput = '';
+  lastOutput: string[] = [];
   private asyncMsgs: string[] = [];
   private readonly bootAt = Date.now();
 
@@ -94,6 +97,13 @@ export class Session {
 
   submit(line: string): string[] {
     this.lastOutcome = null;
+    const out = this.dispatch(line);
+    this.lastInput = line;
+    this.lastOutput = out;
+    return out;
+  }
+
+  private dispatch(line: string): string[] {
     if (!this.booted) return this.wake();
     if (this.pending) {
       const p = this.pending;

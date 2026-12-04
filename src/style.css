@@ -1973,3 +1973,290 @@ tr.clickable:focus-visible {
   font-size: 0.78rem;
   cursor: pointer;
 }
+
+/* ---------- Calcul IP ---------- */
+
+.ipcalc-root,
+.ip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ip-body .card h2 {
+  font-size: 1rem;
+  margin-bottom: 10px;
+}
+
+.ip-body h3 {
+  font-size: 0.88rem;
+  margin: 12px 0 0;
+  color: var(--muted);
+}
+
+.ipcalc-root .pc-input,
+.ipcalc-root .select {
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 0.9rem;
+}
+
+.ipcalc-root .select {
+  font-family: var(--font);
+}
+
+.ip-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ip-row .pc-input {
+  flex: 1 1 220px;
+  width: auto;
+}
+
+.ip-needs {
+  margin-top: 8px;
+  resize: vertical;
+}
+
+.ip-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.ip-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+
+.ip-facts dt {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.ip-facts dd {
+  margin: 2px 0 0;
+}
+
+.reveal {
+  padding: 1px 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.ip-bin {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.ip-bin th {
+  text-align: left;
+  padding: 4px 12px 4px 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ip-bin td {
+  padding: 4px 12px 4px 0;
+  white-space: nowrap;
+}
+
+.ip-bits {
+  font-family: var(--mono);
+  letter-spacing: 0.04em;
+}
+
+.ip-octet {
+  padding: 1px 3px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+
+.ip-octet-key {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.bit-net {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.bit-host {
+  color: var(--muted);
+}
+
+.ip-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.ip-steps li b {
+  margin-right: 6px;
+}
+
+.ip-steps .md p {
+  margin: 0;
+}
+
+.ip-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ip-block {
+  min-width: 36px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.ip-block-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.ip-pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #0b1219;
+  color: #e3ebf2;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.ip-group h3 {
+  margin-top: 14px;
+}
+
+.ip-question {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ip-qform {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px 16px;
+}
+
+.ip-qform .actions {
+  grid-column: 1 / -1;
+}
+
+.ip-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ip-field-wide {
+  grid-column: 1 / -1;
+}
+
+.ip-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.ip-mark {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.82rem;
+  min-height: 1.1em;
+}
+
+.ip-explain h3 {
+  margin: 0 0 6px;
+}
+
+.stat .chip {
+  align-self: flex-start;
+}
+
+.panel-why {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--warn);
+  border-radius: 6px;
+  background: var(--warn-soft);
+}
+
+.panel-why p {
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.panel-why .btn {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.panel-ifaces {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.panel-ifaces li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.panel-ifaces li.clickable {
+  cursor: pointer;
+}
+
+.panel-ifaces li.clickable:hover code {
+  color: var(--accent);
+}
+
+.topic span .chip {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.ip-body .card > .actions {
+  margin-top: 14px;
+}

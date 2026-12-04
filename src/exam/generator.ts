@@ -17,7 +17,8 @@ export type TopicId =
   | 'ports'
   | 'gestion'
   | 'verification'
-  | 'sauvegarde';
+  | 'sauvegarde'
+  | 'calcul';
 
 export const EXAM_TOPICS: { id: TopicId; label: string; detail: string }[] = [
   { id: 'base', label: 'Configuration de base', detail: 'hostname, enable secret, mot de passe console, description' },
@@ -32,7 +33,11 @@ export const EXAM_TOPICS: { id: TopicId; label: string; detail: string }[] = [
   { id: 'gestion', label: 'Gestion du switch', detail: 'interface VLAN, adresse de gestion' },
   { id: 'verification', label: 'Vérifications', detail: 'show ip interface brief, show ip route, ping…' },
   { id: 'sauvegarde', label: 'Sauvegarde', detail: 'write memory / copy running-config startup-config' },
+  { id: 'calcul', label: 'Calcul d’adressage', detail: 'passerelles, réseaux des routes et wildcards à calculer (plan non fourni)' },
 ];
+
+/** Thèmes dont « calcul » peut cacher les valeurs ; sans l'un d'eux, « calcul » ajoute l'adressage. */
+const CALC_TOPICS: TopicId[] = ['adressage', 'roas', 'routage', 'nat', 'gestion'];
 
 /** Compétences évaluées : les thèmes, plus la connectivité finale (pings entre équipements). */
 export type Competence = TopicId | 'connectivite';
@@ -193,7 +198,8 @@ interface Task {
   lines: string[];
   /** Puces du cahier des charges (Markdown). */
   bullets: string[];
-  criteria: { texte: string; check: DeviceCheck }[];
+  /** `calc` : valeur cachée dans l'énoncé (à calculer) quand le thème « calcul » est choisi. */
+  criteria: { texte: string; check: DeviceCheck; calc?: boolean }[];
   /** Indispensable au fonctionnement du réseau : préconfiguré si le thème est exclu. */
   required: boolean;
 }
@@ -206,8 +212,14 @@ interface Lan {
   pcs: { id: string; ip: string; port: string }[];
 }
 
-export function generateExam(topics: TopicId[], seed: number): ExamSubject {
+export function generateExam(chosen: TopicId[], seed: number): ExamSubject {
+  const topics = chosen.includes('calcul') && !CALC_TOPICS.some((t) => chosen.includes(t)) ? [...chosen, 'adressage' as const] : chosen;
   const want = (t: TopicId) => topics.includes(t);
+  const calc = want('calcul');
+  /** Position d'une adresse dans son réseau, en toutes lettres (« la première adresse utilisable »). */
+  const rank = (s: Subnet, n: number) =>
+    n === 1 ? 'la **première** adresse utilisable' : n === s.size - 2 ? 'la **dernière** adresse utilisable' : `l'hôte n° ${n}`;
+  const gwRank = (lan: Lan) => rank(lan.subnet, Number(lan.gateway.split('.')[3]) - (lan.subnet.net & 255));
   const d = new Dice(seed);
   const plan = new AddressPlan(d);
   const tasks: Task[] = [];
@@ -273,9 +285,13 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
       competence: 'adressage',
       device: 'R1',
       lines: [`interface ${lanPort}`, `ip address ${lan.gateway} ${maskOf(lan.subnet.len)}`, 'no shutdown', 'exit'],
-      bullets: [`\`${short(lanPort)}\` (LAN) : \`${lan.gateway}\` /${lan.subnet.len}, **activée**`],
+      bullets: [
+        calc
+          ? `\`${short(lanPort)}\` (LAN) : ${gwRank(lan)} du réseau des PC, avec leur masque, **activée**`
+          : `\`${short(lanPort)}\` (LAN) : \`${lan.gateway}\` /${lan.subnet.len}, **activée**`,
+      ],
       criteria: [
-        { texte: `R1 ${short(lanPort)} : ${lan.gateway}/${lan.subnet.len}`, check: { device: 'R1', type: 'ifaceIp', iface: lanPort, ip: lan.gateway, mask: maskOf(lan.subnet.len) } },
+        { texte: `R1 ${short(lanPort)} : ${lan.gateway}/${lan.subnet.len}`, check: { device: 'R1', type: 'ifaceIp', iface: lanPort, ip: lan.gateway, mask: maskOf(lan.subnet.len) }, calc: true },
         { texte: `R1 ${short(lanPort)} activée (no shutdown)`, check: { device: 'R1', type: 'ifaceUp', iface: lanPort } },
       ],
     });
@@ -287,10 +303,14 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
       const sub = `${lanPort}.${lan.vlan}`;
       insideIfaces.push(sub);
       lines.push(`interface ${sub}`, `encapsulation dot1Q ${lan.vlan}`, `ip address ${lan.gateway} ${maskOf(lan.subnet.len)}`, 'exit');
-      bullets.push(`sous-interface \`${short(sub)}\` : VLAN ${lan.vlan}, \`${lan.gateway}\` /${lan.subnet.len}`);
+      bullets.push(
+        calc
+          ? `sous-interface \`${short(sub)}\` : VLAN ${lan.vlan}, ${gwRank(lan)} du réseau du VLAN ${lan.vlan}`
+          : `sous-interface \`${short(sub)}\` : VLAN ${lan.vlan}, \`${lan.gateway}\` /${lan.subnet.len}`,
+      );
       criteria.push(
         { texte: `R1 ${short(sub)} en dot1Q ${lan.vlan}`, check: { device: 'R1', type: 'encap', iface: sub, vlan: lan.vlan } },
-        { texte: `R1 ${short(sub)} : ${lan.gateway}/${lan.subnet.len}`, check: { device: 'R1', type: 'ifaceIp', iface: sub, ip: lan.gateway, mask: maskOf(lan.subnet.len) } },
+        { texte: `R1 ${short(sub)} : ${lan.gateway}/${lan.subnet.len}`, check: { device: 'R1', type: 'ifaceIp', iface: sub, ip: lan.gateway, mask: maskOf(lan.subnet.len) }, calc: true },
       );
     }
     add({ competence: 'roas', device: 'R1', lines, bullets, criteria });
@@ -343,9 +363,13 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
           competence: 'gestion',
           device: 'S1',
           lines: [`interface vlan ${lan.vlan}`, `ip address ${mgmtIp} ${maskOf(lan.subnet.len)}`, 'no shutdown', 'exit'],
-          bullets: [`adresse de gestion \`${mgmtIp}\` /${lan.subnet.len} sur l'interface **VLAN ${lan.vlan}**, activée`],
+          bullets: [
+            calc
+              ? `adresse de gestion \`${mgmtIp}\` sur l'interface **VLAN ${lan.vlan}**, avec le masque du LAN, activée`
+              : `adresse de gestion \`${mgmtIp}\` /${lan.subnet.len} sur l'interface **VLAN ${lan.vlan}**, activée`,
+          ],
           criteria: [
-            { texte: `S1 interface VLAN ${lan.vlan} : ${mgmtIp}/${lan.subnet.len}`, check: { device: 'S1', type: 'ifaceIp', iface: svi, ip: mgmtIp, mask: maskOf(lan.subnet.len) } },
+            { texte: `S1 interface VLAN ${lan.vlan} : ${mgmtIp}/${lan.subnet.len}`, check: { device: 'S1', type: 'ifaceIp', iface: svi, ip: mgmtIp, mask: maskOf(lan.subnet.len) }, calc: true },
             { texte: `S1 interface VLAN ${lan.vlan} activée (no shutdown)`, check: { device: 'S1', type: 'ifaceUp', iface: svi } },
           ],
         },
@@ -389,9 +413,13 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
       competence: 'adressage',
       device: 'R1',
       lines: [`interface ${r2Port}`, `ip address ${r1ToR2} 255.255.255.252`, 'no shutdown', 'exit'],
-      bullets: [`\`${short(r2Port)}\` (vers R2) : \`${r1ToR2}\` /30, **activée**`],
+      bullets: [
+        calc
+          ? `\`${short(r2Port)}\` (vers R2) : ${rank(link, r1First ? 1 : 2)} de la liaison \`${cidr(link)}\`, **activée**`
+          : `\`${short(r2Port)}\` (vers R2) : \`${r1ToR2}\` /30, **activée**`,
+      ],
       criteria: [
-        { texte: `R1 ${short(r2Port)} : ${r1ToR2}/30`, check: { device: 'R1', type: 'ifaceIp', iface: r2Port, ip: r1ToR2, mask: '255.255.255.252' } },
+        { texte: `R1 ${short(r2Port)} : ${r1ToR2}/30`, check: { device: 'R1', type: 'ifaceIp', iface: r2Port, ip: r1ToR2, mask: '255.255.255.252' }, calc: true },
         { texte: `R1 ${short(r2Port)} activée (no shutdown)`, check: { device: 'R1', type: 'ifaceUp', iface: r2Port } },
       ],
     });
@@ -402,14 +430,19 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
         `interface ${r2Wan}`, `ip address ${r2ToR1} 255.255.255.252`, 'no shutdown', 'exit',
         `interface ${r2Lan}`, `ip address ${lan2.gateway} ${maskOf(lan2.subnet.len)}`, 'no shutdown', 'exit',
       ],
-      bullets: [
-        `\`${short(r2Wan)}\` (vers R1) : \`${r2ToR1}\` /30, **activée**`,
-        `\`${short(r2Lan)}\` (LAN) : \`${lan2.gateway}\` /${lan2.subnet.len}, **activée**`,
-      ],
+      bullets: calc
+        ? [
+            `\`${short(r2Wan)}\` (vers R1) : ${rank(link, r1First ? 2 : 1)} de la liaison \`${cidr(link)}\`, **activée**`,
+            `\`${short(r2Lan)}\` (LAN) : ${gwRank(lan2)} du réseau de ${lan2.pcs[0].id}, avec son masque, **activée**`,
+          ]
+        : [
+            `\`${short(r2Wan)}\` (vers R1) : \`${r2ToR1}\` /30, **activée**`,
+            `\`${short(r2Lan)}\` (LAN) : \`${lan2.gateway}\` /${lan2.subnet.len}, **activée**`,
+          ],
       criteria: [
-        { texte: `R2 ${short(r2Wan)} : ${r2ToR1}/30`, check: { device: 'R2', type: 'ifaceIp', iface: r2Wan, ip: r2ToR1, mask: '255.255.255.252' } },
+        { texte: `R2 ${short(r2Wan)} : ${r2ToR1}/30`, check: { device: 'R2', type: 'ifaceIp', iface: r2Wan, ip: r2ToR1, mask: '255.255.255.252' }, calc: true },
         { texte: `R2 ${short(r2Wan)} activée (no shutdown)`, check: { device: 'R2', type: 'ifaceUp', iface: r2Wan } },
-        { texte: `R2 ${short(r2Lan)} : ${lan2.gateway}/${lan2.subnet.len}`, check: { device: 'R2', type: 'ifaceIp', iface: r2Lan, ip: lan2.gateway, mask: maskOf(lan2.subnet.len) } },
+        { texte: `R2 ${short(r2Lan)} : ${lan2.gateway}/${lan2.subnet.len}`, check: { device: 'R2', type: 'ifaceIp', iface: r2Lan, ip: lan2.gateway, mask: maskOf(lan2.subnet.len) }, calc: true },
         { texte: `R2 ${short(r2Lan)} activée (no shutdown)`, check: { device: 'R2', type: 'ifaceUp', iface: r2Lan } },
       ],
     });
@@ -444,9 +477,13 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
       competence: 'adressage',
       device: 'R1',
       lines: [`interface ${ispPort}`, `ip address ${wanIp} 255.255.255.252`, 'no shutdown', 'exit'],
-      bullets: [`\`${short(ispPort)}\` (vers le FAI) : \`${wanIp}\` /30, **activée**`],
+      bullets: [
+        calc
+          ? `\`${short(ispPort)}\` (vers le FAI) : l'autre adresse utilisable du /30 où le FAI a \`${ispIp}\`, **activée**`
+          : `\`${short(ispPort)}\` (vers le FAI) : \`${wanIp}\` /30, **activée**`,
+      ],
       criteria: [
-        { texte: `R1 ${short(ispPort)} : ${wanIp}/30`, check: { device: 'R1', type: 'ifaceIp', iface: ispPort, ip: wanIp, mask: '255.255.255.252' } },
+        { texte: `R1 ${short(ispPort)} : ${wanIp}/30`, check: { device: 'R1', type: 'ifaceIp', iface: ispPort, ip: wanIp, mask: '255.255.255.252' }, calc: true },
         { texte: `R1 ${short(ispPort)} activée (no shutdown)`, check: { device: 'R1', type: 'ifaceUp', iface: ispPort } },
       ],
     });
@@ -459,13 +496,16 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
       device,
       lines: [`ip route ${net} ${mask} ${via}`],
       bullets: [bullet],
-      criteria: [{ texte, check: { device, type: 'route', net, mask, nextHop: via } }],
+      criteria: [{ texte, check: { device, type: 'route', net, mask, nextHop: via }, calc: true }],
     });
   if (hasIsp) route('R1', '0.0.0.0', '0.0.0.0', ispIp, `R1 : route par défaut via ${ispIp}`, `route **par défaut** vers le FAI (\`${ispIp}\`)`);
   if (lan2) {
     const net2 = fmt(lan2.subnet.net);
     if (hasIsp || d.chance(0.6)) {
-      route('R1', net2, maskOf(lan2.subnet.len), r2ToR1, `R1 : route vers ${cidr(lan2.subnet)} via ${r2ToR1}`, `route statique vers le LAN de R2 (\`${cidr(lan2.subnet)}\`)`);
+      route(
+        'R1', net2, maskOf(lan2.subnet.len), r2ToR1, `R1 : route vers ${cidr(lan2.subnet)} via ${r2ToR1}`,
+        calc ? `route statique vers le LAN de R2 (réseau de ${lan2.pcs[0].id}, à calculer)` : `route statique vers le LAN de R2 (\`${cidr(lan2.subnet)}\`)`,
+      );
     } else {
       route('R1', '0.0.0.0', '0.0.0.0', r2ToR1, `R1 : route par défaut via ${r2ToR1}`, 'route **par défaut** vers R2');
     }
@@ -473,7 +513,10 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
       route('R2', '0.0.0.0', '0.0.0.0', r1ToR2, `R2 : route par défaut via ${r1ToR2}`, 'route **par défaut** vers R1');
     } else {
       for (const lan of lans) {
-        route('R2', fmt(lan.subnet.net), maskOf(lan.subnet.len), r1ToR2, `R2 : route vers ${cidr(lan.subnet)} via ${r1ToR2}`, `route statique vers \`${cidr(lan.subnet)}\` (LAN de R1)`);
+        route(
+          'R2', fmt(lan.subnet.net), maskOf(lan.subnet.len), r1ToR2, `R2 : route vers ${cidr(lan.subnet)} via ${r1ToR2}`,
+          calc ? `route statique vers le réseau de ${lan.pcs.map((p) => p.id).join(', ')} (LAN de R1, à calculer)` : `route statique vers \`${cidr(lan.subnet)}\` (LAN de R1)`,
+        );
       }
     }
   }
@@ -491,7 +534,9 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
       device: 'R1',
       lines,
       bullets: [
-        `access-list standard **${acl}** autorisant ${natLans.map((l) => `\`${cidr(l.subnet)}\``).join(', ')}`,
+        calc
+          ? `access-list standard **${acl}** autorisant ${natLans.map((l) => `le réseau de ${l.pcs.map((p) => p.id).join(', ')}`).join(', ')} (adresse réseau et wildcard à calculer)`
+          : `access-list standard **${acl}** autorisant ${natLans.map((l) => `\`${cidr(l.subnet)}\``).join(', ')}`,
         `NAT : ${inside.map((i) => `\`${short(i)}\``).join(', ')} en **inside**, \`${short(ispPort)}\` en **outside**`,
         `**NAT Overload** de l'ACL ${acl} sur l'adresse de \`${short(ispPort)}\``,
       ],
@@ -499,6 +544,7 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
         ...natLans.map((l) => ({
           texte: `R1 : ACL ${acl} autorise ${cidr(l.subnet)}`,
           check: { device: 'R1', type: 'acl' as const, list: acl, net: fmt(l.subnet.net), wildcard: wildcardOf(l.subnet.len) },
+          calc: true,
         })),
         ...inside.map((i) => ({ texte: `R1 ${short(i)} : ip nat inside`, check: { device: 'R1', type: 'nat' as const, iface: i, side: 'inside' as const } })),
         { texte: `R1 ${short(ispPort)} : ip nat outside`, check: { device: 'R1', type: 'nat', iface: ispPort, side: 'outside' } },
@@ -565,7 +611,10 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
   /* --- Tri : à faire (noté), préconfiguré (nécessaire mais exclu) ou absent --- */
   const graded = tasks.filter((t) => want(t.competence));
   const preset = tasks.filter((t) => !want(t.competence) && t.required);
-  const criteria: Criterion[] = graded.flatMap((t) => t.criteria.map((c) => ({ competence: t.competence, device: t.device, ...c })));
+  // Avec « calcul », les valeurs cachées dans l'énoncé sont notées dans la compétence de calcul.
+  const criteria: Criterion[] = graded.flatMap((t) =>
+    t.criteria.map(({ calc: hidden, ...c }) => ({ competence: calc && hidden ? ('calcul' as const) : t.competence, device: t.device, ...c })),
+  );
 
   const correction: Record<string, string[]> = {};
   for (const id of configurable) {
@@ -597,7 +646,7 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
   const pings: { to: string; texte: string }[] = [];
   if (networkTopics.some(want)) {
     const pc1 = lans[0].pcs[0];
-    pings.push({ to: lans[0].gateway, texte: `${pc1.id} joint sa passerelle (${lans[0].gateway})` });
+    pings.push({ to: lans[0].gateway, texte: calc ? `${pc1.id} joint sa passerelle` : `${pc1.id} joint sa passerelle (${lans[0].gateway})` });
     for (const lan of lans) for (const pc of lan.pcs) if (pc !== pc1) pings.push({ to: pc.ip, texte: `${pc1.id} joint ${pc.id} (${pc.ip})` });
     if (mgmtIp && want('gestion')) pings.push({ to: mgmtIp, texte: `${pc1.id} joint S1 (${mgmtIp})` });
     if (lan2) pings.push({ to: lan2.pcs[0].ip, texte: `${pc1.id} joint ${lan2.pcs[0].id} (${lan2.pcs[0].ip})` });
@@ -607,7 +656,7 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
 
   layout(specs, hasSwitch, hasR2, hasIsp);
 
-  const statement = consigne({ lans, lan2, hasIsp, server, graded, preset, specs, pings: pings.map((p) => p.texte), want });
+  const statement = consigne({ lans, lan2, hasIsp, server, graded, preset, specs, pings: pings.map((p) => p.texte), want, gwRank });
   return {
     seed,
     topics: EXAM_TOPICS.map((t) => t.id).filter(want),
@@ -623,6 +672,7 @@ export function generateExam(topics: TopicId[], seed: number): ExamSubject {
       objectifs: [],
       correction,
       explication: '',
+      ...(calc ? { passerellesCachees: true } : {}),
     },
     criteria,
     correction,
@@ -668,16 +718,29 @@ function consigne(o: {
   specs: DeviceSpec[];
   pings: string[];
   want: (t: TopicId) => boolean;
+  gwRank: (lan: Lan) => string;
 }): string {
   const out: string[] = [];
   const plan: string[] = [];
-  for (const lan of o.lans) {
-    const label = lan.vlan !== 1 ? `VLAN **${lan.vlan}** « ${lan.name} »` : 'LAN de R1';
-    plan.push(`- ${label} : \`${cidr(lan.subnet)}\`, passerelle \`${lan.gateway}\`, ${lan.pcs.map((p) => `${p.id} \`${p.ip}\``).join(', ')}`);
-  }
-  if (o.lan2) plan.push(`- LAN de R2 : \`${cidr(o.lan2.subnet)}\`, passerelle \`${o.lan2.gateway}\`, ${o.lan2.pcs[0].id} \`${o.lan2.pcs[0].ip}\``);
+  const calc = o.want('calcul');
+  // En mode calcul, le masque est donné tantôt en /n, tantôt en décimal pointé, pour entraîner la conversion.
+  const pcList = (lan: Lan) =>
+    lan.pcs.map((p) => `${p.id} \`${p.ip}\` ${lan.subnet.len % 2 ? `/${lan.subnet.len}` : `masque \`${maskOf(lan.subnet.len)}\``}`).join(', ');
+  const line = (label: string, lan: Lan) =>
+    calc
+      ? `- ${label} : ${pcList(lan)} ; passerelle = ${o.gwRank(lan)} du réseau`
+      : `- ${label} : \`${cidr(lan.subnet)}\`, passerelle \`${lan.gateway}\`, ${lan.pcs.map((p) => `${p.id} \`${p.ip}\``).join(', ')}`;
+  for (const lan of o.lans) plan.push(line(lan.vlan !== 1 ? `VLAN **${lan.vlan}** « ${lan.name} »` : 'LAN de R1', lan));
+  if (o.lan2) plan.push(line('LAN de R2', o.lan2));
   if (o.hasIsp) plan.push(`- Internet : le FAI est **préconfiguré** et ne connaît pas tes réseaux privés ; serveur de test \`${o.server}\``);
-  out.push('**Plan d’adressage** (les PC sont déjà configurés)', '', plan.join('\n'), '');
+  out.push(
+    calc
+      ? '**Plan d’adressage à calculer** (les PC sont déjà configurés : déduis réseaux, masques, passerelles et wildcards)'
+      : '**Plan d’adressage** (les PC sont déjà configurés)',
+    '',
+    plan.join('\n'),
+    '',
+  );
 
   for (const spec of o.specs.filter((s) => s.kind !== 'pc' && !s.verrouille)) {
     const bullets = o.graded.filter((t) => t.device === spec.id).flatMap((t) => t.bullets);

@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 2026-12-04
+
+### Ajouts
+- **Calcul IP** : nouvel onglet basé sur le cours *Adressage IPv4*. Calculatrice pas à pas (binaire, octet intéressant, taille de bloc, méthode en 9 étapes) qui traduit chaque résultat en commandes Cisco (`ip address`, `ip route`, `access-list` avec wildcard), comparateur de postes, planificateur VLSM et mémo (table CIDR, masques, plages, puissances de 2).
+- **Séries de calcul générées** : 15 types de questions (binaire, plages, analyse complète, hôte valide, même réseau, préfixe pour N hôtes, découpage, VLSM, agrégation, chevauchement, wildcard, calcul → commande IOS, lecture de `show ip route`, erreurs IOS, dépannage d'un poste), corrigées champ par champ avec un indice sur l'étape ratée. Maîtrise par type dans « Progression » ; une série complète compte pour le classement.
+- **Console → calcul** : en Guidé et Entraînement, le panneau explique les erreurs `Bad mask`, `overlaps with` et `%Inconsistent address and mask`, montre réseau, broadcast et plage de chaque interface et ouvre la calculatrice.
+- **Examen situationnel** : nouveau thème « Calcul d'adressage » (passerelles, réseaux des routes, liaisons et wildcards à déduire de l'adresse et du masque des PC).
+- **4 exercices** de calcul appliqué à IOS : route vers un /20, wildcard d'ACL, plan VLSM à deux routeurs, masque d'interface erroné.
+
 ## 2026-12-03
 
 ### Ajouts

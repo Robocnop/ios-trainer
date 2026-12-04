@@ -69,4 +69,6 @@ export interface Exercise {
   correction: string[] | Record<string, string[]>;
   explication: string;
   horsCours?: string;
+  /** Les passerelles des PC sont à calculer : la topologie ne les affiche pas. */
+  passerellesCachees?: boolean;
 }

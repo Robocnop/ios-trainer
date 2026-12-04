@@ -35,7 +35,7 @@ import {
  */
 
 /** Thèmes proposés : « Vérifications » n'a pas de sens sans plan de correction par commandes. */
-export const RESULT_TOPICS = EXAM_TOPICS.filter((t) => t.id !== 'verification');
+export const RESULT_TOPICS = EXAM_TOPICS.filter((t) => t.id !== 'verification' && t.id !== 'calcul');
 
 export interface PcSetting {
   ip: string;

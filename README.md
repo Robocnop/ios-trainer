@@ -13,10 +13,11 @@ On tape les commandes dans une vraie console IOS simulée (prompts, abréviation
 | **Console libre** | Un routeur 2911 et un switch 2960 vierges, avec les modes IOS, `do`, `no`, Ctrl+Z, l'historique et `--More--`. |
 | **3 niveaux d'aide** | *Guidé* (Tab, `?` et suggestion grise), *Entraînement* (comme dans Packet Tracer), *Examen* (aucune aide). |
 | **Maîtrise par commande** | Répétition espacée (boîtes de Leitner). L'aide disparaît pour une commande maîtrisée et revient après une erreur. |
-| **51 exercices** | 34 flash, 8 configurations, 6 dépannages et 3 scénarios avec topologie cliquable (icônes dessinées dans l'esprit de Packet Tracer). Tous sont validés sur l'état final des équipements, pas sur le texte tapé. |
+| **55 exercices** | 34 flash, 10 configurations, 6 dépannages et 5 scénarios avec topologie cliquable (icônes dessinées dans l'esprit de Packet Tracer). Tous sont validés sur l'état final des équipements, pas sur le texte tapé. |
 | **Simulation réseau** | Liens, VLAN et trunk, sous-interfaces 802.1Q, routage statique, NAT overload, ping de bout en bout. |
 | **2 modes par exercice** | *Avec plan* (objectifs cochés en direct) ou *Sans plan* (consigne seule, chrono, copie notée sur 100 à la remise). |
 | **Examens** | *Situationnel* (sujet aléatoire, plan d'adressage imposé) et *Au résultat* (cahier des charges fonctionnel : adresses, noms, VLAN et ACL libres, seul le fonctionnement réel est noté). PC configurables comme dans Packet Tracer (IP, masque, passerelle). |
+| **Calcul IP** | Calculatrice pas à pas (méthode du cours : octet intéressant, taille de bloc, binaire, et traduction en `ip address`, `ip route`, `access-list`), comparateur de postes, planificateur VLSM, mémo, et séries de 10 questions générées sur 15 types (binaire, plages, analyse, VLSM, agrégation, wildcard, `show ip route`, erreurs IOS…) avec un indice sur l'étape ratée. Dans la console, les erreurs d'adressage IOS sont expliquées et ouvrent la calculatrice. Thème d'examen « Calcul d'adressage » : passerelles, réseaux et wildcards à déduire. |
 | **Export PDF** | Rapport d'examen imprimable : note, schéma dans l'état final, exigences acquises ou non, configuration de l'élève et proposition de solution. |
 | **Classement** | Points par exercice noté (sans plan = points pleins, avec plan = moitié), calculés côté serveur, pour les comptes Discord. |
 | **Membres APM** | Les pages du cours PDF ne s'affichent que pour les membres de l'APM (question posée à la connexion, modifiable ensuite). |
@@ -25,7 +26,7 @@ On tape les commandes dans une vraie console IOS simulée (prompts, abréviation
 | **Mobile et PWA** | Mise en page téléphone, barre de touches tactiles (Tab, `?`, flèches, Ctrl+Z), installable et utilisable hors ligne. |
 
 ## Thèmes couverts
-Modes IOS · accès SSH · interfaces et adressage IP · routes statiques et route par défaut · NAT overload et ACL · sous-interfaces et `encapsulation dot1Q` · vitesse, duplex et PoE · VLANs et interface de gestion · trunk · commandes de vérification · sauvegarde de la configuration.
+Modes IOS · accès SSH · interfaces et adressage IP · routes statiques et route par défaut · NAT overload et ACL · calcul d'adressage IPv4 (masques, CIDR, VLSM, wildcards) · sous-interfaces et `encapsulation dot1Q` · vitesse, duplex et PoE · VLANs et interface de gestion · trunk · commandes de vérification · sauvegarde de la configuration.
 
 ## Développement
 ```bash
