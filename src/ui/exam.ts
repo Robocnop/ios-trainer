@@ -1,4 +1,5 @@
-import { EXAM_TOPICS, generateExam, parseSeed, randomSeed, type ExamSubject, type TopicId } from '../exam/generator';
+import { CHAPAL_SEED } from '../exam/chapal';
+import { EXAM_TOPICS, generateExam, parseSeed, randomSeed, seedLabel, type ExamSubject, type TopicId } from '../exam/generator';
 import { gradeExam, type CompetenceResult } from '../exam/grade';
 import { generateResultExam, gradeResult, RESULT_TOPICS, resultScore, type RequirementResult, type ResultSubject, type Solution } from '../exam/result';
 import { formatTime } from '../exercises/score';
@@ -16,6 +17,9 @@ import { renderTopology } from './topology';
 import { configBody } from '../engine/show';
 import { Device } from '../engine/device';
 import { fmtIp } from '../engine/ip';
+
+const pcLines = (pcs: NonNullable<ExamSubject['pcs']>) =>
+  Object.entries(pcs).map(([id, p]) => `${id} : ${p.ip}  ${p.mask}  passerelle ${p.gateway}`);
 
 const TOPICS_KEY = 'ios-trainer:exam-topics';
 const KIND_KEY = 'ios-trainer:exam-kind';
@@ -179,8 +183,9 @@ export class ExamView {
     });
 
     const seedInput = el('input', { class: 'seed-input' });
-    seedInput.type = 'number';
-    seedInput.min = '1';
+    seedInput.type = 'text';
+    seedInput.autocomplete = 'off';
+    seedInput.spellcheck = false;
     seedInput.placeholder = 'au hasard';
     seedInput.setAttribute('aria-label', 'Numéro de sujet');
     start.addEventListener('click', () => {
@@ -248,7 +253,9 @@ export class ExamView {
   private start(seed: number): void {
     this.stop();
     this.exportStatus.textContent = '';
-    const result = this.kind === 'resultat';
+    // Un sujet fixe (désigné par son nom) est toujours un examen situationnel.
+    const kind: ExamKind = seed === CHAPAL_SEED ? 'situationnel' : this.kind;
+    const result = kind === 'resultat';
     const subject = result ? undefined : generateExam([...this.topics], seed);
     const rsub = result ? generateResultExam([...this.topics], seed) : undefined;
     const exercise = (subject?.exercise ?? rsub?.exercise)!;
@@ -264,10 +271,10 @@ export class ExamView {
         'div',
         { class: 'chips' },
         el('span', { class: 'tag tag-examen', text: result ? 'Examen au résultat' : 'Examen situationnel' }),
-        el('span', { class: 'tag', text: `Sujet n° ${seed}` }),
+        el('span', { class: 'tag', text: `Sujet ${seedLabel(seed)}` }),
         el('span', { class: 'tag tag-source', text: 'Aide : Packet Tracer' }),
       ),
-      el('h2', { text: `${n === total ? 'Examen complet' : 'Examen ciblé'} — ${n} thème${n > 1 ? 's' : ''}` }),
+      el('h2', { text: subject?.pcs ? exercise.titre : `${n === total ? 'Examen complet' : 'Examen ciblé'} — ${n} thème${n > 1 ? 's' : ''}` }),
     );
     // L'énoncé est long : il reste à côté de la CLI, dans une colonne qui défile à part.
     const subjectCard = el('section', { class: 'card exam-subject' }, el('h3', { text: 'Sujet' }), renderMarkdown(exercise.consigne, 'consigne'));
@@ -291,7 +298,7 @@ export class ExamView {
     this.root.replaceChildren(el('div', { class: 'ex-work' }, head, el('div', { class: 'ex-grid exam-grid' }, el('div', { class: 'ex-main' }, topology, pcHost, windowEl), side)));
 
     this.run = {
-      kind: this.kind,
+      kind,
       seed,
       subject,
       rsub,
@@ -344,7 +351,7 @@ export class ExamView {
 
   private renderTopology(): void {
     const r = this.run!;
-    const editable = r.kind === 'resultat' && !r.rresults && !r.abandoned;
+    const editable = (r.kind === 'resultat' || !!r.subject?.pcs) && !r.results && !r.rresults && !r.abandoned;
     renderTopology(r.dom.topology, r.world, r.selected, (id) => this.select(id), editable ? (id) => this.openPc(id) : undefined);
   }
 
@@ -390,6 +397,8 @@ export class ExamView {
       if (r.counted) this.progress!.recordExam(RESULT_EXAM_ID, { score: resultScore(r.rresults), mode: 'libre', timeMs: r.elapsed });
     } else {
       r.results = gradeExam(r.subject!, r.world);
+      r.dom.pc.replaceChildren();
+      this.renderTopology();
     }
     this.renderSide();
   }
@@ -449,7 +458,7 @@ export class ExamView {
       'section',
       { class: `card result ${allOk ? 'result-ok' : 'result-ko'}` },
       el('h3', { text: allOk ? 'Tout est acquis' : `${acquired} / ${results.length} compétences acquises` }),
-      el('p', { class: 'muted small', text: `${all.filter((c) => c.ok).length} critères remplis sur ${all.length} · ${minutes} min · sujet n° ${r.seed}` }),
+      el('p', { class: 'muted small', text: `${all.filter((c) => c.ok).length} critères remplis sur ${all.length} · ${minutes} min · sujet ${seedLabel(r.seed)}` }),
     );
 
     const list = el('div', { class: 'competences' });
@@ -475,6 +484,7 @@ export class ExamView {
     for (const [dev, lines] of Object.entries(r.subject!.correction)) {
       correction.append(el('p', { class: 'small strong', text: dev }), el('pre', { class: 'solution', text: lines.join('\n') }));
     }
+    if (r.subject!.pcs) correction.append(el('p', { class: 'small strong', text: 'PC (IP Configuration)' }), el('pre', { class: 'solution', text: pcLines(r.subject!.pcs).join('\n') }));
 
     r.dom.side.replaceChildren(
       summary,
@@ -529,7 +539,7 @@ export class ExamView {
       el('h3', { text: `Note : ${score} / 100` }),
       el('p', {
         class: 'muted small',
-        text: `${ok} exigence${ok > 1 ? 's' : ''} acquise${ok > 1 ? 's' : ''} sur ${results.length} · ${formatTime(r.elapsed)} · sujet n° ${r.seed}`,
+        text: `${ok} exigence${ok > 1 ? 's' : ''} acquise${ok > 1 ? 's' : ''} sur ${results.length} · ${formatTime(r.elapsed)} · sujet ${seedLabel(r.seed)}`,
       }),
       el('p', {
         class: 'muted small',
@@ -597,7 +607,7 @@ export class ExamView {
         'section',
         { class: 'card result result-ko' },
         el('h3', { text: 'Examen abandonné' }),
-        el('p', { class: 'muted small', text: `Copie non remise, non notée · sujet n° ${r.seed}. Tu peux exporter ta configuration et une proposition de solution.` }),
+        el('p', { class: 'muted small', text: `Copie non remise, non notée · sujet ${seedLabel(r.seed)}. Tu peux exporter ta configuration et une proposition de solution.` }),
       ),
       el(
         'div',
@@ -666,6 +676,7 @@ export class ExamView {
       } else total = r.rsub.requirements.length;
     } else {
       solution = Object.entries(r.subject!.correction).map(([id, lines]) => ({ id, lines }));
+      solutionPcs = r.subject!.pcs ? pcLines(r.subject!.pcs) : [];
       solutionNote = 'Correction de référence : commandes attendues pour ce sujet, par équipement.';
       if (r.results) {
         groups = r.results.map((c) => ({ titre: c.label, acquis: c.acquis, items: c.criteria.map((x) => ({ texte: x.texte, ok: x.ok })) }));
