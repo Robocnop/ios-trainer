@@ -282,7 +282,7 @@ export class ExamView {
     );
     // L'énoncé est long : il reste à côté de la CLI, dans une colonne qui défile à part.
     const subjectCard = el('section', { class: 'card exam-subject' }, el('h3', { text: 'Sujet' }), renderMarkdown(exercise.consigne, 'consigne'));
-    const topology = el('div', { class: 'topology-host' });
+    const topology = el('div', { class: `topology-host${subject?.pcs ? ' topology-large' : ''}` });
     const pcHost = el('div', { class: 'pc-host' });
     const tabs = el('div', { class: 'pt-tabs' });
     const host = el('div', { class: 'terminal-host' });
@@ -379,7 +379,17 @@ export class ExamView {
   private renderTopology(): void {
     const r = this.run!;
     const editable = (r.kind === 'resultat' || !!r.subject?.pcs) && !r.results && !r.rresults && !r.abandoned;
-    renderTopology(r.dom.topology, r.world, r.selected, (id) => this.select(id), editable ? (id) => this.openPc(id) : undefined);
+    const move = r.ptMode ? (id: string, x: number, y: number) => this.moveDevice(id, x, y) : undefined;
+    renderTopology(r.dom.topology, r.world, r.selected, (id) => this.select(id), editable ? (id) => this.openPc(id) : undefined, move);
+  }
+
+  /** Mode Packet Tracer : un équipement déplacé garde sa place jusqu'à la fin de l'examen. */
+  private moveDevice(id: string, x: number, y: number): void {
+    const spec = this.run!.world.specs.find((s) => s.id === id);
+    if (!spec) return;
+    spec.x = x;
+    spec.y = y;
+    this.renderTopology();
   }
 
   private openPc(id: string): void {

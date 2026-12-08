@@ -49,15 +49,47 @@ function icon(kind: 'router' | 'switch' | 'pc'): SVGGElement {
   return g;
 }
 
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+/**
+ * Glisser-déposer d'un équipement, comme dans Packet Tracer. Sous 5 px de déplacement, rien ne bouge :
+ * le clic garde son effet (ouvrir la CLI ou la configuration IP). Le schéma est redessiné à chaque mouvement,
+ * d'où la lecture du SVG courant dans `host` plutôt que celui du premier rendu.
+ */
+function drag(e: PointerEvent, host: HTMLElement, id: string, width: number, height: number, onMove: (id: string, x: number, y: number) => void): void {
+  if (e.button !== 0) return;
+  const start = { x: e.clientX, y: e.clientY };
+  let moved = false;
+  const move = (ev: PointerEvent) => {
+    if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 5) return;
+    moved = true;
+    ev.preventDefault();
+    const ctm = host.querySelector('svg')?.getScreenCTM();
+    if (!ctm) return;
+    const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(ctm.inverse());
+    onMove(id, Math.round(clamp(p.x, 45, width - 45)), Math.round(clamp(p.y, 40, height - 55)));
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+}
+
 export function renderTopology(
   host: HTMLElement,
   world: World,
   selected: string,
   onSelect: (id: string) => void,
   onPc?: (id: string) => void,
+  onMove?: (id: string, x: number, y: number) => void,
 ): void {
+  const width = Math.max(800, ...world.specs.map((s) => (s.x ?? 400) + 60));
   const height = Math.max(310, ...world.specs.map((s) => (s.y ?? 170) + 95));
-  const root = svg('svg', { viewBox: `0 0 800 ${height}`, class: 'topology', role: 'img', 'aria-label': 'Topologie du scénario' });
+  const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'topology', role: 'img', 'aria-label': 'Topologie du scénario' });
   const pos = new Map(world.specs.map((s) => [s.id, { x: s.x ?? 400, y: s.y ?? 170 }]));
   const portUp = (node: string, iface: string): boolean => {
     const n = world.nodes.get(node);
@@ -115,6 +147,10 @@ export function renderTopology(
           open();
         }
       });
+    }
+    if (onMove) {
+      g.classList.add('draggable');
+      g.addEventListener('pointerdown', (e) => drag(e, host, spec.id, width, height, onMove));
     }
     g.append(svg('rect', { x: -44, y: -32, width: 88, height: 64, rx: 10, class: 'topo-hit' }));
     g.append(icon(spec.kind));

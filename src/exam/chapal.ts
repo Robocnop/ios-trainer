@@ -177,6 +177,9 @@ export function chapalExam(): ExamSubject {
     { id: 'PC8', kind: 'pc', x: 700, y: 590 },
   ];
 
+  // Schéma affiché en grand : positions espacées pour que les étiquettes ne se chevauchent pas.
+  for (const s of specs) Object.assign(s, { x: Math.round(s.x! * 1.35), y: Math.round(s.y! * 1.35) });
+
   const links: [string, string][] = [
     [`PC1:${PC}`, `SW1:${fa(1)}`],
     [`PC2:${PC}`, `SW1:${fa(11)}`],
