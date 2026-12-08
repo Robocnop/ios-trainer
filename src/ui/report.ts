@@ -1,5 +1,7 @@
 /** Rapport d'examen imprimable (export PDF via la boîte d'impression du navigateur). */
 
+import { seedLabel } from '../exam/generator';
+
 export interface ReportItem {
   texte: string;
   ok: boolean;
@@ -59,7 +61,7 @@ function duration(ms: number): string {
 /** Nom de fichier proposé à l'enregistrement, sans extension. */
 export function reportFilename(d: ReportData): string {
   const type = d.kind === 'resultat' ? 'examen-resultat' : 'examen-situationnel';
-  return `IOS-Trainer_${type}_sujet-${d.seed}_${day(d.date)}`;
+  return `IOS-Trainer_${type}_sujet-${seedLabel(d.seed).replace('n° ', '')}_${day(d.date)}`;
 }
 
 const CSS = `
@@ -160,7 +162,7 @@ export function buildReportHtml(d: ReportData): string {
 <html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(reportFilename(d))}</title>
 <style>${CSS}</style></head><body>
 <h1>IOS Trainer — Résultat d’examen</h1>
-<p class="sub">${escapeHtml(type)} · sujet n° ${d.seed}</p>
+<p class="sub">${escapeHtml(type)} · sujet ${escapeHtml(seedLabel(d.seed))}</p>
 <table class="meta">
 <tr><th>Élève</th><td>${escapeHtml(d.student)}</td></tr>
 <tr><th>Date</th><td>${escapeHtml(when)}</td></tr>

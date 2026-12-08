@@ -1,4 +1,5 @@
 import type { DeviceCheck, DeviceSpec, Exercise } from '../exercises/types';
+import { CHAPAL_NAME, CHAPAL_SEED, chapalExam } from './chapal';
 
 /**
  * Examen situationnel : un sujet complet (topologie, plan d'adressage, cahier des charges) tiré au hasard
@@ -63,6 +64,8 @@ export interface ExamSubject {
   criteria: Criterion[];
   /** Ce que l'étudiant devait taper, par équipement. */
   correction: Record<string, string[]>;
+  /** PC à configurer par l'étudiant (sinon ils sont déjà configurés) : configuration attendue. */
+  pcs?: Record<string, { ip: string; mask: string; gateway: string }>;
 }
 
 /* ---------- Hasard reproductible ---------- */
@@ -73,8 +76,14 @@ export function randomSeed(): number {
 
 /** Numéro de sujet saisi : partie entière comprise entre 1 et 2^32 - 1, sinon tirage au hasard (vide, négatif, infini, texte…). */
 export function parseSeed(raw: string): number {
+  if (raw.trim().toLowerCase() === CHAPAL_NAME) return CHAPAL_SEED;
   const n = Math.floor(Number(raw.trim() === '' ? NaN : raw));
   return n >= 1 && n <= 0xffffffff ? n : randomSeed();
+}
+
+/** Désignation du sujet à l'affichage : « n° 42 », ou le nom d'un sujet fixe. */
+export function seedLabel(seed: number): string {
+  return seed === CHAPAL_SEED ? CHAPAL_NAME : `n° ${seed}`;
 }
 
 function mulberry32(seed: number): () => number {
@@ -213,6 +222,7 @@ interface Lan {
 }
 
 export function generateExam(chosen: TopicId[], seed: number): ExamSubject {
+  if (seed === CHAPAL_SEED) return chapalExam();
   const topics = chosen.includes('calcul') && !CALC_TOPICS.some((t) => chosen.includes(t)) ? [...chosen, 'adressage' as const] : chosen;
   const want = (t: TopicId) => topics.includes(t);
   const calc = want('calcul');
