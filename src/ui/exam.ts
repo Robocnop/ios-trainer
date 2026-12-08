@@ -43,9 +43,13 @@ interface Run {
   elapsed: number;
   counted: boolean;
   abandoned: boolean;
+  /** Comme dans Packet Tracer : seul le schéma est affiché, un clic ouvre la CLI ou la configuration IP. */
+  ptMode: boolean;
   dom: {
     topology: HTMLElement;
     pc: HTMLElement;
+    window: HTMLElement;
+    title: HTMLElement;
     tabs: HTMLElement;
     host: HTMLElement;
     side: HTMLElement;
@@ -282,10 +286,17 @@ export class ExamView {
     const pcHost = el('div', { class: 'pc-host' });
     const tabs = el('div', { class: 'pt-tabs' });
     const host = el('div', { class: 'terminal-host' });
+    const ptMode = !!subject?.pcs;
+    const title = el('span', { class: 'pt-title' });
+    const close = el('button', { class: 'pt-close', text: '×' });
+    close.type = 'button';
+    close.title = 'Fermer';
+    close.setAttribute('aria-label', 'Fermer la CLI');
+    close.addEventListener('click', () => this.closeCli());
     const windowEl = el(
       'section',
-      { class: 'pt-window' },
-      el('div', { class: 'pt-titlebar' }, tabs),
+      { class: `pt-window${ptMode ? ' hidden' : ''}` },
+      el('div', { class: 'pt-titlebar' }, ...(ptMode ? [title, close] : [tabs])),
       el(
         'div',
         { class: 'pt-body' },
@@ -305,14 +316,15 @@ export class ExamView {
       world,
       terms: new Map(),
       panes: new Map(),
-      selected: cli[0].id,
+      selected: ptMode ? '' : cli[0].id,
       started: Date.now(),
       results: null,
       rresults: null,
       elapsed: 0,
       counted: false,
       abandoned: false,
-      dom: { topology, pc: pcHost, tabs, host, side, subject: subjectCard, timer: null },
+      ptMode,
+      dom: { topology, pc: pcHost, window: windowEl, title, tabs, host, side, subject: subjectCard, timer: null },
     };
     for (const s of cli) {
       const b = el('button', { class: 'pt-tab', text: this.tabLabel(world, s.id) });
@@ -321,7 +333,8 @@ export class ExamView {
       b.addEventListener('click', () => this.select(s.id));
       tabs.append(b);
     }
-    this.select(cli[0].id);
+    if (ptMode) this.renderTopology();
+    else this.select(cli[0].id);
     this.renderSide();
     this.timer = window.setInterval(() => this.tick(), 1000);
   }
@@ -339,8 +352,22 @@ export class ExamView {
     }
     for (const [pid, pane] of r.panes) pane.classList.toggle('hidden', pid !== id);
     for (const b of r.dom.tabs.querySelectorAll<HTMLButtonElement>('.pt-tab')) b.setAttribute('aria-selected', String(b.dataset.id === id));
+    if (r.ptMode) {
+      r.dom.pc.replaceChildren();
+      r.dom.title.textContent = this.tabLabel(r.world, id);
+      r.dom.window.classList.remove('hidden');
+      r.dom.window.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
     this.renderTopology();
     this.focus();
+  }
+
+  /** Mode Packet Tracer : referme la fenêtre CLI, on revient au schéma seul. */
+  private closeCli(): void {
+    const r = this.run!;
+    r.selected = '';
+    r.dom.window.classList.add('hidden');
+    this.renderTopology();
   }
 
   /** Dans l'examen au résultat, les routeurs gardent d'abord leur nom par défaut : on affiche aussi leur identifiant. */
@@ -359,7 +386,9 @@ export class ExamView {
     const r = this.run!;
     const pc = r.world.nodes.get(id);
     if (!(pc instanceof PcHost)) return;
+    if (r.ptMode) this.closeCli();
     renderPcPanel(r.dom.pc, id, pc, () => this.renderTopology(), () => r.dom.pc.replaceChildren());
+    if (r.ptMode) r.dom.pc.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   private afterCommand(): void {
@@ -368,6 +397,7 @@ export class ExamView {
     for (const t of r.dom.tabs.querySelectorAll<HTMLButtonElement>('.pt-tab')) {
       t.textContent = this.tabLabel(r.world, t.dataset.id!);
     }
+    if (r.ptMode && r.selected) r.dom.title.textContent = this.tabLabel(r.world, r.selected);
   }
 
   private tick(): void {
