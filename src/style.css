@@ -449,6 +449,27 @@ pre {
   font-size: 0.9rem;
 }
 
+.pt-title {
+  flex: 1;
+}
+
+.pt-close {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pt-close:hover {
+  border-color: var(--accent);
+}
+
 .pt-tabs {
   display: flex;
   gap: 4px;

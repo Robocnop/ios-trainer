@@ -25,6 +25,16 @@ describe('sujet chapal', () => {
     expect(a.exercise.titre).toBe('Sujet chapal');
   });
 
+  it('rien n’est préconfiguré : aucun équipement verrouillé, aucune commande jouée, aucun PC configuré', () => {
+    const { exercise, pcs } = generateExam(ALL, CHAPAL_SEED);
+    for (const s of exercise.devices!) {
+      expect(s.verrouille, s.id).toBeFalsy();
+      expect(s.setup, s.id).toBeUndefined();
+      expect(s.ip, s.id).toBeUndefined();
+    }
+    expect(Object.keys(pcs!).sort()).toEqual(exercise.devices!.filter((s) => s.kind === 'pc').map((s) => s.id).sort());
+  });
+
   it('rien n’est acquis au départ ; la correction et la config des PC remplissent tous les critères', () => {
     const subject = generateExam(ALL, CHAPAL_SEED);
     const world = buildWorld(subject.exercise);
