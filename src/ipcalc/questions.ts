@@ -26,9 +26,11 @@ import {
   qualify,
   sizeOf,
   split,
+  stepsFor,
   vlsm,
   type AddressKind,
   type Analysis,
+  type CalcMethod,
   type PcProblem,
 } from './calc';
 
@@ -172,12 +174,20 @@ function hostIn(d: Dice, a: Analysis, rank?: number): number {
 }
 
 /** Indice pour une adresse réseau fausse : dit à quelle étape de la méthode l'erreur se situe. */
-function networkHint(a: Analysis) {
+function networkHint(a: Analysis, m: CalcMethod = 'bloc') {
   return (raw: string) => {
     const v = parseIp(clean(raw));
     if (v === null) return 'Écris une adresse en décimal pointé.';
     const vo = octetOf(v, a.octet);
     const ipO = octetOf(a.ip, a.octet);
+    if (m === 'pas') {
+      const maskO = 256 - a.block;
+      if (a.block > 1 && vo === ipO && ipO !== a.blockStart) return `Tu as recopié ${ipO} : ${ipO} ÷ ${a.block}, tronque, puis × ${a.block} = ${a.blockStart}.`;
+      if (a.block > 1 && vo === a.blockStart + a.block) return 'Le réseau trouvé dépasse ton octet : tu as arrondi au lieu de tronquer, recule d’un bloc.';
+      if (a.block > 1 && maskO !== a.block && vo === Math.floor(ipO / maskO) * maskO) return `Tu as divisé par le masque (${maskO}) : on divise par le pas (${a.block}), toujours le petit nombre.`;
+      if (vo % a.block !== 0) return `Sur le ${octetName(a.octet)} : ${ipO} ÷ ${a.block} tronqué, × ${a.block}.`;
+      return 'Avant l’octet de travail on recopie l’adresse ; après, tous les octets du réseau valent 0.';
+    }
     if (vo === ipO && a.block > 1 && ipO !== a.blockStart) return `Tu as recopié l'octet intéressant (${ipO}) : il faut le multiple de ${a.block} inférieur ou égal, soit ${a.blockStart}.`;
     if (vo % a.block === 0 && vo !== a.blockStart) return `Bonne taille de bloc (${a.block}) mais mauvais multiple : ${ipO} est dans le bloc ${a.blockStart}–${a.blockEnd}.`;
     if (vo % a.block !== 0) return `Dans le ${octetName(a.octet)}, le réseau est un multiple de la taille de bloc (256 − ${256 - a.block} = ${a.block}).`;
@@ -185,12 +195,14 @@ function networkHint(a: Analysis) {
   };
 }
 
-function broadcastHint(a: Analysis) {
+function broadcastHint(a: Analysis, m: CalcMethod = 'bloc') {
   return (raw: string) => {
     const v = parseIp(clean(raw));
     if (v === null) return 'Écris une adresse en décimal pointé.';
-    if (v === a.broadcast + 1) return 'C’est l’adresse du réseau suivant : le broadcast vaut réseau + bloc − 1.';
+    const unit = m === 'pas' ? 'pas' : 'bloc';
+    if (v === a.broadcast + 1) return `C’est l’adresse du réseau suivant : le broadcast vaut réseau + ${unit} − 1.`;
     if (v === a.network) return 'C’est l’adresse réseau (bits hôte à 0) ; le broadcast a tous ses bits hôte à 1.';
+    if (m === 'pas') return `Broadcast : ${a.blockStart} + ${a.block} − 1 = ${a.blockEnd} sur le ${octetName(a.octet)}, puis 255 derrière.`;
     return `Broadcast : ${a.blockStart} + ${a.block} − 1 = ${a.blockEnd} dans le ${octetName(a.octet)}, puis 255 dans les octets suivants.`;
   };
 }
@@ -279,7 +291,7 @@ function plage(d: Dice, seed: number): Question {
 
 /* ---------- Analyse d'une adresse ---------- */
 
-function analyseQ(d: Dice, seed: number): Question {
+function analyseQ(d: Dice, seed: number, m: CalcMethod): Question {
   const prefix = d.pick([12, 13, 16, 19, 20, 21, 22, 23, 24, 25, 26, 26, 27, 27, 28, 28, 29, 30]);
   const base = analyse(randomIp(d), prefix);
   const ip = base.role === 'hote' ? base.ip : base.first + 1;
@@ -292,20 +304,20 @@ function analyseQ(d: Dice, seed: number): Question {
       withMask
         ? { id: 'prefix', label: 'Préfixe', kind: 'prefix', answer: `/${prefix}`, placeholder: '/n', hint: () => 'Compte les bits à 1 du masque (255 = 8, 254 = 7, 252 = 6, 248 = 5, 240 = 4, 224 = 3, 192 = 2, 128 = 1).' }
         : { id: 'mask', label: 'Masque', kind: 'ip', answer: maskStr(prefix), placeholder: 'a.b.c.d', hint: maskHint(prefix) },
-      ipField('network', 'Adresse réseau', r.network, networkHint(r)),
-      ipField('broadcast', 'Broadcast', r.broadcast, broadcastHint(r)),
+      ipField('network', 'Adresse réseau', r.network, networkHint(r, m)),
+      ipField('broadcast', 'Broadcast', r.broadcast, broadcastHint(r, m)),
       ipField('first', 'Premier hôte', r.first, () => 'Premier hôte = adresse réseau + 1.'),
       ipField('last', 'Dernier hôte', r.last, () => 'Dernier hôte = broadcast − 1.'),
       { id: 'usable', label: 'Hôtes utilisables', kind: 'number', answer: String(r.usable), hint: usableHint(r) },
     ],
-    explanation: r.steps.map((s) => `**${s.titre}** — ${s.detail}`),
+    explanation: stepsFor(r, m).map((s) => `**${s.titre}** — ${s.detail}`),
     calc: fmtCidr(ip, prefix),
   };
 }
 
 const ROLE_CHOICES = ['Adresse réseau', 'Hôte utilisable', 'Broadcast', 'Hors de ce réseau'];
 
-function hote(d: Dice, seed: number): Question {
+function hote(d: Dice, seed: number, m: CalcMethod): Question {
   const prefix = d.pick([20, 22, 23, 24, 25, 26, 27, 28, 29]);
   const net = analyse(randomIp(d), prefix);
   const ip = [net.network, net.broadcast, (net.broadcast + 1) >>> 0, net.first, net.last, hostIn(d, net)][d.int(0, 5)];
@@ -316,7 +328,7 @@ function hote(d: Dice, seed: number): Question {
     statement: `Dans le réseau **${fmtCidr(net.network, prefix)}**, que représente l'adresse **${fmtIp(ip)}** ?`,
     fields: [{ id: 'role', label: 'Réponse', kind: 'choice', answer, choices: ROLE_CHOICES }],
     explanation: [
-      `/${prefix} : bloc de ${net.block} dans le ${octetName(net.octet)}. ${fmtCidr(net.network, prefix)} couvre ${fmtIp(net.network)} à ${fmtIp(net.broadcast)}.`,
+      `/${prefix} : ${m === 'pas' ? (prefix % 8 === 0 ? 'pas de 256, aucun calcul' : `pas de ${net.block} sur le ${octetName(net.octet)}`) : `bloc de ${net.block} dans le ${octetName(net.octet)}`}. ${fmtCidr(net.network, prefix)} couvre ${fmtIp(net.network)} à ${fmtIp(net.broadcast)}.`,
       `Hôtes utilisables : ${fmtIp(net.first)} à ${fmtIp(net.last)}.`,
       outside ? `${fmtIp(ip)} dépasse le broadcast : c'est déjà le réseau suivant.` : `${fmtIp(ip)} → ${answer.toLowerCase()}.`,
     ],
@@ -326,7 +338,30 @@ function hote(d: Dice, seed: number): Question {
 
 const DIRECT_CHOICES = ['Communication directe', 'Routeur nécessaire'];
 
-function directQ(d: Dice, seed: number): Question {
+/** Méthode du pas : octets avant l'octet de travail identiques ? Puis même bloc (octet ÷ pas tronqué × pas) ? */
+function directPas(a: Analysis, ipA: number, ipB: number): string[] {
+  const o = a.octet;
+  const head = (ip: number) => [0, 1, 2, 3].slice(0, o).map((i) => octetOf(ip, i)).join('.');
+  if (a.prefix % 8 === 0) {
+    const n = a.prefix / 8;
+    const h = (ip: number) => [0, 1, 2, 3].slice(0, n).map((i) => octetOf(ip, i)).join('.');
+    return [`/${a.prefix} : aucun calcul, on compare les ${n} premiers octets : ${h(ipA)} et ${h(ipB)}.`];
+  }
+  const lines = [`Pas de ${a.block} sur le ${octetName(o)}.`];
+  if (head(ipA) !== head(ipB)) return [...lines, `1. Octets avant l'octet de travail : ${head(ipA)} et ${head(ipB)} sont différents.`];
+  const blk = (ip: number) => {
+    const v = octetOf(ip, o);
+    const q = Math.floor(v / a.block);
+    return `${v} ÷ ${a.block} → ${q} → ${q * a.block}`;
+  };
+  return [
+    ...lines,
+    `1. Octets avant l'octet de travail${head(ipA) ? ` : ${head(ipA)} des deux côtés` : ''}, identiques.`,
+    `2. Même bloc ? PC-A : ${blk(ipA)} ; PC-B : ${blk(ipB)}.`,
+  ];
+}
+
+function directQ(d: Dice, seed: number, m: CalcMethod): Question {
   const prefix = d.pick([20, 21, 22, 23, 24, 25, 26, 27, 28]);
   const a = analyse(randomIp(d), prefix);
   const ipA = hostIn(d, a);
@@ -339,9 +374,11 @@ function directQ(d: Dice, seed: number): Question {
     statement: `PC-A **${fmtCidr(ipA, prefix)}** et PC-B **${fmtCidr(ipB, prefix)}** sont branchés sur le même switch, dans le même VLAN. Peuvent-ils communiquer sans routeur ?`,
     fields: [{ id: 'direct', label: 'Réponse', kind: 'choice', answer: DIRECT_CHOICES[res.ok ? 0 : 1], choices: DIRECT_CHOICES }],
     explanation: [
-      `Bloc de ${a.block} dans le ${octetName(a.octet)}.`,
-      `PC-A : ${fmtIp(ipA)} ET ${maskStr(prefix)} = ${fmtIp(a.network)}.`,
-      `PC-B : ${fmtIp(ipB)} ET ${maskStr(prefix)} = ${fmtIp(analyse(ipB, prefix).network)}.`,
+      ...(m === 'pas' ? directPas(a, ipA, ipB) : [
+        `Bloc de ${a.block} dans le ${octetName(a.octet)}.`,
+        `PC-A : ${fmtIp(ipA)} ET ${maskStr(prefix)} = ${fmtIp(a.network)}.`,
+        `PC-B : ${fmtIp(ipB)} ET ${maskStr(prefix)} = ${fmtIp(analyse(ipB, prefix).network)}.`,
+      ]),
       res.ok ? 'Même réseau : ARP puis trame directe.' : 'Réseaux différents : chaque PC envoie à sa passerelle, il faut un routeur.',
     ],
     calc: fmtCidr(ipA, prefix),
@@ -377,7 +414,7 @@ function prefixe(d: Dice, seed: number): Question {
 
 /* ---------- Découpage et plans ---------- */
 
-function decoupage(d: Dice, seed: number): Question {
+function decoupage(d: Dice, seed: number, m: CalcMethod): Question {
   const base = d.pick([24, 24, 24, 16, 22, 23]);
   const count = d.pick([2, 3, 4, 5, 6, 8, 10, 12, 16]);
   const net = analyse(randomIp(d), base).network;
@@ -398,7 +435,7 @@ function decoupage(d: Dice, seed: number): Question {
         },
       },
       ipField('network', `Sous-réseau n° ${n}`, target.network, () => `Chaque sous-réseau fait ${sizeOf(s.prefix)} adresses : le n° ${n} commence à ${fmtIp(net)} + ${n - 1} × ${sizeOf(s.prefix)}.`),
-      ipField('broadcast', `Broadcast du n° ${n}`, target.broadcast, broadcastHint(target)),
+      ipField('broadcast', `Broadcast du n° ${n}`, target.broadcast, broadcastHint(target, m)),
     ],
     explanation: [
       `2^${bits} = ${2 ** bits} ≥ ${count} : on emprunte ${bits} bit${bits > 1 ? 's' : ''}, /${base} → /${s.prefix} (${maskStr(s.prefix)}).`,
@@ -503,7 +540,7 @@ function chevauchement(d: Dice, seed: number): Question {
 
 /* ---------- Côté Cisco ---------- */
 
-function wildcard(d: Dice, seed: number): Question {
+function wildcard(d: Dice, seed: number, m: CalcMethod): Question {
   const prefix = d.pick([8, 12, 16, 20, 22, 23, 24, 24, 25, 26, 27, 28, 29, 30]);
   const a = analyse(randomIp(d), prefix);
   const acl = d.int(1, 99);
@@ -511,12 +548,12 @@ function wildcard(d: Dice, seed: number): Question {
     type: 'wildcard', seed,
     statement: `Pour autoriser tout le réseau du poste **${fmtCidr(hostIn(d, a), prefix)}** dans l'ACL standard ${acl}, quelle adresse réseau et quelle **wildcard** faut-il écrire ?`,
     fields: [
-      ipField('net', 'Adresse réseau', a.network, networkHint(a)),
+      ipField('net', 'Adresse réseau', a.network, networkHint(a, m)),
       {
         ...ipField('wild', 'Wildcard', a.wildcard),
         hint: (raw) => {
           if (parseIp(clean(raw)) === a.mask) return 'Ça, c’est le masque. Une ACL attend la wildcard : 255 − chaque octet du masque.';
-          return `Wildcard = 255.255.255.255 − masque, octet par octet (bloc ${a.block} → ${a.block - 1} dans le ${octetName(a.octet)}).`;
+          return `Wildcard = 255.255.255.255 − masque, octet par octet (${m === 'pas' ? 'pas' : 'bloc'} ${a.block} → ${a.block - 1} dans le ${octetName(a.octet)}).`;
         },
       },
     ],
@@ -546,7 +583,7 @@ function cmdHint(expect: { ip?: number; net?: number; mask?: number; wildcard?: 
   };
 }
 
-function config(d: Dice, seed: number): Question {
+function config(d: Dice, seed: number, m: CalcMethod): Question {
   const prefix = d.pick([22, 23, 24, 25, 26, 27, 28, 29]);
   const a = analyse(randomIp(d), prefix);
   const pc = hostIn(d, a, d.int(1, Math.max(1, a.usable - 2)));
@@ -568,7 +605,7 @@ function config(d: Dice, seed: number): Question {
         hint: cmdHint({ ip, mask: a.mask }),
       }],
       explanation: [
-        ...a.steps.slice(3, 8).map((s) => `**${s.titre}** — ${s.detail}`),
+        ...(m === 'pas' ? stepsFor(a, m).slice(0, 5) : a.steps.slice(3, 8)).map((s) => `**${s.titre}** — ${s.detail}`),
         `${last ? 'Dernière' : 'Première'} adresse utilisable : ${fmtIp(ip)}. IOS veut le masque en décimal pointé : \`${answer}\``,
       ],
       calc: fmtCidr(pc, prefix),
@@ -688,7 +725,7 @@ const IOS_CHOICES = [
 
 const hex = (m: number) => '0x' + m.toString(16).toUpperCase().padStart(8, '0');
 
-function erreurIos(d: Dice, seed: number): Question {
+function erreurIos(d: Dice, seed: number, m: CalcMethod): Question {
   const prefix = d.pick([24, 25, 26, 27, 28, 29, 30]);
   const a = analyse(randomIp(d), prefix);
   const kind = d.int(0, 4);
@@ -721,13 +758,13 @@ function erreurIos(d: Dice, seed: number): Question {
     ];
     cmd = `ip address ${fmtIp(a.last)} ${fmtIp(a.mask)}`;
     out = `% ${fmtIp(a.network)} overlaps with GigabitEthernet0/0`;
-    fix = { ...ipField('fix', 'Réseau de G0/0', other.network, networkHint(other)) };
+    fix = { ...ipField('fix', 'Réseau de G0/0', other.network, networkHint(other, m)) };
     why = `Deux interfaces d'un routeur ne peuvent pas être dans des réseaux qui se recouvrent : G0/0 est dans ${fmtCidr(other.network, other.prefix)}, qui contient ${fmtCidr(a.network, prefix)}.`;
   } else {
     const h = hostIn(d, a);
     cmd = `ip route ${fmtIp(h)} ${fmtIp(a.mask)} 10.0.0.2`;
     out = '%Inconsistent address and mask';
-    fix = ipField('fix', 'Réseau à écrire', a.network, networkHint(analyse(h, prefix)));
+    fix = ipField('fix', 'Réseau à écrire', a.network, networkHint(analyse(h, prefix), m));
     why = 'Une route vise un réseau : avec ce masque, l’adresse doit avoir tous ses bits hôte à 0.';
   }
   return {
@@ -804,7 +841,7 @@ function poste(d: Dice, seed: number): Question {
   };
 }
 
-const GENERATORS: Record<QType, (d: Dice, seed: number) => Question> = {
+const GENERATORS: Record<QType, (d: Dice, seed: number, m: CalcMethod) => Question> = {
   binaire,
   plage,
   analyse: analyseQ,
@@ -822,14 +859,15 @@ const GENERATORS: Record<QType, (d: Dice, seed: number) => Question> = {
   poste,
 };
 
-export function generateQuestion(type: QType, seed: number): Question {
-  return GENERATORS[type](new Dice(seed), seed);
+/** Le tirage ne dépend que de la graine ; la méthode ne change que les corrections et les indices. */
+export function generateQuestion(type: QType, seed: number, method: CalcMethod = 'bloc'): Question {
+  return GENERATORS[type](new Dice(seed), seed, method);
 }
 
 /** Série : les types choisis sont tirés à tour de rôle pour tous les couvrir. */
-export function generateSeries(types: QType[], seed: number, count = 10): Question[] {
+export function generateSeries(types: QType[], seed: number, count = 10, method: CalcMethod = 'bloc'): Question[] {
   const d = new Dice(seed);
   const order: QType[] = [];
   while (order.length < count) order.push(...d.shuffle(types));
-  return order.slice(0, count).map((t, i) => generateQuestion(t, (seed * 31 + i * 7919) >>> 0 || 1));
+  return order.slice(0, count).map((t, i) => generateQuestion(t, (seed * 31 + i * 7919) >>> 0 || 1, method));
 }

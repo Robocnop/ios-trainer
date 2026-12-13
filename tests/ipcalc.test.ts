@@ -9,6 +9,8 @@ import {
   overlaps,
   parseCidr,
   parseIp,
+  pasChain,
+  stepsPas,
   pcProblem,
   prefixForHosts,
   qualify,
@@ -234,6 +236,57 @@ describe('saisie et cas limites', () => {
       expect(r.network <= x && x <= r.broadcast).toBe(true);
       expect(r.broadcast - r.network + 1).toBe(r.total);
       expect(r.blockEnd - r.blockStart + 1).toBe(r.block);
+    }
+  });
+});
+
+describe('méthode du pas (5 étapes)', () => {
+  const steps = (cidr: string) => {
+    const c = parseCidr(cidr) as { ip: number; prefix: number };
+    return stepsPas(analyse(c.ip, c.prefix)).map((s) => s.detail);
+  };
+
+  it('au-dessus de /24 : 172.19.246.91/27', () => {
+    const d = steps('172.19.246.91/27');
+    expect(d[0]).toContain('/30=4 /29=8 /28=16 /27=32');
+    expect(d[0]).toContain('pas = 32');
+    expect(d[1]).toContain('256 − 32 = 224');
+    expect(d[2]).toContain('Je calcule sur 91');
+    expect(d[3]).toContain('91 ÷ 32 = 2,84 → 2');
+    expect(d[3]).toContain('2 × 32 = 64');
+    expect(d[3]).toContain('172.19.246.64');
+    expect(d[4]).toContain('64 + 32 − 1 = 95');
+    expect(d[4]).toContain('95 − 1 = 94');
+    expect(d[4]).toContain('64 ≤ 91 ≤ 95');
+  });
+
+  it('en dessous de /24 : 10.14.201.6/22', () => {
+    const d = steps('10.14.201.6/22');
+    expect(d[0]).toContain('/24=256');
+    expect(d[0]).toContain('/23=2 /22=4');
+    expect(d[1]).toContain('256 − 4 = 252');
+    expect(d[1]).toContain('255.255.252.0');
+    expect(d[3]).toContain('201 ÷ 4 = 50,25 → 50');
+    expect(d[3]).toContain('10.14.200.0');
+    expect(d[4]).toContain('200 + 4 − 1 = 203');
+    expect(d[4]).toContain('10.14.200.1');
+    expect(d[4]).toContain('10.14.203.255');
+    expect(d[4]).toContain('10.14.203.254');
+    expect(d[4]).toContain('200 ≤ 201 ≤ 203');
+  });
+
+  it('/24 et /16 : aucun calcul ; /31 et /32 : cas particuliers', () => {
+    expect(steps('192.168.1.10/24')[0]).toContain('aucun calcul');
+    expect(steps('172.16.4.1/16')[3]).toContain('172.16.0.0');
+    expect(steps('10.0.0.1/31')).toHaveLength(1);
+    expect(steps('10.0.0.1/32')[0]).toContain('/32');
+  });
+
+  it('le pas vaut toujours la taille de bloc de l’autre méthode', () => {
+    for (let p = 9; p <= 30; p++) {
+      if (p % 8 === 0) continue;
+      const a = analyse(parseIp('10.123.201.77')!, p);
+      expect(pasChain(p, a.octet).endsWith(`/${p}=${a.block}`), `/${p}`).toBe(true);
     }
   });
 });

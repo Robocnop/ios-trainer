@@ -1,5 +1,10 @@
 # Journal des changements
 
+## 2026-12-13
+
+### Ajouts
+- **Calcul IP, deuxième méthode** : la méthode du pas en 5 étapes (pas par doublement depuis /30, masque = 256 − pas, octet ÷ pas tronqué × pas, puis vérification) est proposée à côté de la méthode de l'octet intéressant. Le choix vaut pour la calculatrice et l'entraînement ; en série, la correction et les indices suivent la méthode choisie (arrondi au lieu de tronquer, division par le masque au lieu du pas). Le mémo présente les deux méthodes et les erreurs fréquentes.
+
 ## 2026-12-04
 
 ### Ajouts

@@ -8,14 +8,18 @@ import {
   ipBin,
   KIND_LABEL,
   maskStr,
+  METHODS,
   octetName,
   parseCidr,
   prefixForHosts,
   ROLE_LABEL,
+  pasChain,
   sizeOf,
+  stepsFor,
   vlsm,
   wildcardOf,
   type Analysis,
+  type CalcMethod,
 } from '../ipcalc/calc';
 import { checkAnswers, generateSeries, QGROUPS, QTYPES, type QType, type Question } from '../ipcalc/questions';
 import type { ExamMode, Progress } from '../learn/progress';
@@ -29,6 +33,8 @@ import { el, statusChip } from './panel';
 
 type Tab = 'calc' | 'train' | 'memo';
 const TYPES_KEY = 'ios-trainer:ipcalc-types';
+const METHOD_KEY = 'ios-trainer:ipcalc-method';
+const methodLabel = (m: CalcMethod) => METHODS.find((x) => x.id === m)!.label;
 /** Une série complète (tous les types cochés) compte pour le classement, comme un examen complet. */
 export const SERIES_ID = 'ipcalc-serie';
 /** Clé de maîtrise d'un type de question, rangée avec celles des commandes (boîtes de Leitner). */
@@ -65,6 +71,8 @@ export class IpCalcView {
   private vlsmNeeds = 'LAN A : 100\nLAN B : 50\nLAN C : 25\nLien R1-R2 : 2';
   private types: Set<QType>;
   private mode: ExamMode = 'plan';
+  private method: CalcMethod;
+  private seriesMethod: CalcMethod = 'bloc';
   private series: Question[] | null = null;
   private index = 0;
   private scores: number[] = [];
@@ -80,6 +88,7 @@ export class IpCalcView {
     private readonly progress: Progress | null,
   ) {
     this.types = new Set(this.loadTypes());
+    this.method = this.loadMethod();
     this.build();
   }
 
@@ -94,6 +103,45 @@ export class IpCalcView {
       /* stockage indisponible ou illisible */
     }
     return QTYPES.map((t) => t.id);
+  }
+
+  private loadMethod(): CalcMethod {
+    try {
+      const raw = localStorage.getItem(METHOD_KEY);
+      if (METHODS.some((m) => m.id === raw)) return raw as CalcMethod;
+    } catch {
+      /* stockage indisponible */
+    }
+    return 'bloc';
+  }
+
+  private setMethod(m: CalcMethod): void {
+    this.method = m;
+    try {
+      localStorage.setItem(METHOD_KEY, m);
+    } catch {
+      /* stockage indisponible */
+    }
+  }
+
+  /** Choix de la méthode de calcul (octet intéressant ou pas), partagé par la calculatrice et l'entraînement. */
+  private methodSwitch(onChange: () => void): HTMLElement {
+    const sw = el('div', { class: 'segmented' });
+    sw.setAttribute('role', 'group');
+    sw.setAttribute('aria-label', 'Méthode de calcul');
+    for (const m of METHODS) {
+      const b = el('button', { text: m.label });
+      b.type = 'button';
+      b.title = m.detail;
+      b.setAttribute('aria-selected', String(m.id === this.method));
+      b.setAttribute('aria-pressed', String(m.id === this.method));
+      b.addEventListener('click', () => {
+        this.setMethod(m.id);
+        onChange();
+      });
+      sw.append(b);
+    }
+    return sw;
   }
 
   private saveTypes(): void {
@@ -139,7 +187,7 @@ export class IpCalcView {
         'div',
         {},
         el('h1', { text: 'Calcul IP' }),
-        el('p', { class: 'muted', text: 'La méthode du cours (octet intéressant, taille de bloc) et sa traduction en commandes Cisco.' }),
+        el('p', { class: 'muted', text: 'Deux méthodes au choix (octet intéressant ou pas) et leur traduction en commandes Cisco.' }),
       ),
       tabs,
     );
@@ -224,9 +272,15 @@ export class IpCalcView {
       ),
     );
 
-    const stepItems = () => a.steps.map((s) => el('li', {}, el('b', { text: s.titre }), el('span', { text: s.detail })));
-    const steps = el('ol', { class: 'ip-steps' }, ...(this.hide ? a.steps.map((s) => el('li', {}, el('b', { text: s.titre }))) : stepItems()));
-    const methodCard = el('section', { class: 'card' }, el('h2', { text: 'Méthode du cours' }), steps);
+    const list = stepsFor(a, this.method);
+    const stepItems = () => list.map((s) => el('li', {}, el('b', { text: s.titre }), el('span', { text: s.detail })));
+    const steps = el('ol', { class: 'ip-steps' }, ...(this.hide ? list.map((s) => el('li', {}, el('b', { text: s.titre }))) : stepItems()));
+    const methodCard = el(
+      'section',
+      { class: 'card' },
+      el('div', { class: 'card-head' }, el('h2', { text: methodLabel(this.method) }), this.methodSwitch(() => this.renderCalc())),
+      steps,
+    );
     if (this.hide) {
       const show = button('Afficher le détail', 'btn-sm', () => {
         steps.replaceChildren(...stepItems());
@@ -476,6 +530,13 @@ export class IpCalcView {
       el(
         'section',
         { class: 'card' },
+        el('div', { class: 'card-head' }, el('h2', { text: 'Méthode de calcul' }), this.methodSwitch(() => this.renderSetup())),
+        el('p', { class: 'muted small', text: METHODS.find((m) => m.id === this.method)!.detail }),
+        el('p', { class: 'muted small', text: 'Les questions sont les mêmes ; la correction, les indices et la méthode affichée suivent la méthode choisie.' }),
+      ),
+      el(
+        'section',
+        { class: 'card' },
         el('h2', { text: 'Déroulement' }),
         renderMarkdown(
           [
@@ -493,7 +554,8 @@ export class IpCalcView {
 
   private startSeries(): void {
     this.seed = randomSeed();
-    this.series = generateSeries([...this.types], this.seed);
+    this.seriesMethod = this.method;
+    this.series = generateSeries([...this.types], this.seed, 10, this.seriesMethod);
     this.index = 0;
     this.scores = [];
     this.startedAt = Date.now();
@@ -545,7 +607,7 @@ export class IpCalcView {
     const explanation = el('div', { class: 'ip-explain' });
     const showMethod = () => {
       this.methodShown = true;
-      explanation.replaceChildren(el('h3', { text: 'Méthode' }), el('ol', { class: 'ip-steps' }, ...q.explanation.map((x) => el('li', {}, renderMarkdown(x)))));
+      explanation.replaceChildren(el('h3', { text: this.seriesMethod === 'pas' ? 'Méthode du pas' : 'Méthode de l’octet intéressant' }), el('ol', { class: 'ip-steps' }, ...q.explanation.map((x) => el('li', {}, renderMarkdown(x)))));
     };
     const submit = el('button', { class: 'btn btn-primary', text: 'Valider' });
     submit.type = 'submit';
@@ -594,7 +656,7 @@ export class IpCalcView {
       el(
         'section',
         { class: 'card ip-question' },
-        el('div', { class: 'card-head' }, el('span', { class: 'tag', text: info.label }), el('span', { class: 'count', text: `Question ${this.index + 1}/${this.series!.length} · série n° ${this.seed}` })),
+        el('div', { class: 'card-head' }, el('span', { class: 'tag', text: info.label }), el('span', { class: 'count', text: `Question ${this.index + 1}/${this.series!.length} · ${methodLabel(this.seriesMethod).toLowerCase()} · série n° ${this.seed}` })),
         bar,
         renderMarkdown(q.statement, 'consigne'),
         ...(q.pre ? [pre(q.pre)] : []),
@@ -636,7 +698,7 @@ export class IpCalcView {
         'section',
         { class: 'card' },
         el('h2', { text: `Résultat : ${score}/100` }),
-        el('p', { class: 'muted', text: `Temps : ${formatTime(timeMs)} · ${this.mode === 'plan' ? 'avec méthode' : 'sans aide'} · série n° ${this.seed}` }),
+        el('p', { class: 'muted', text: `Temps : ${formatTime(timeMs)} · ${this.mode === 'plan' ? 'avec méthode' : 'sans aide'} · ${methodLabel(this.seriesMethod).toLowerCase()} · série n° ${this.seed}` }),
         el('p', {
           class: 'muted small',
           text: complete
@@ -696,7 +758,7 @@ export class IpCalcView {
       el(
         'section',
         { class: 'card' },
-        el('h2', { text: 'La méthode en 8 étapes' }),
+        el('h2', { text: 'Méthode de l’octet intéressant en 8 étapes' }),
         renderMarkdown(
           [
             '- **1.** Écrire l’adresse et le masque (CIDR ou décimal pointé)',
@@ -707,6 +769,32 @@ export class IpCalcView {
             '- **6.** **Broadcast** : multiple + bloc − 1, puis 255 dans les octets suivants',
             '- **7.** **Hôtes** : de réseau + 1 à broadcast − 1, soit 2^h − 2 (sauf /31 et /32)',
             '- **8.** **Qualifier** : privée, publique ou spéciale ; hôte valide ou adresse réservée',
+          ].join('\n'),
+        ),
+      ),
+      el(
+        'section',
+        { class: 'card' },
+        el('h2', { text: 'La méthode du pas en 5 étapes (/17 à /30)' }),
+        renderMarkdown(
+          [
+            '- **1. Trouver le pas** : 4 pour /30, puis on double à chaque cran vers la gauche. À /24 l’octet est plein : on change d’octet et on repart à 2',
+            '- **2. Écrire le masque** : `256 − pas`, posé dans l’octet coupé (le 4e pour /25 à /30, le 3e pour /17 à /23)',
+            '- **3. Repérer l’octet de travail** : le seul octet du masque ni 255 ni 0. Les octets à 255 se recopient, ceux à 0 disparaissent',
+            '- **4. Trouver le réseau** : `octet ÷ pas` → **tronquer** (jamais arrondir) → `× pas`. Les octets à droite passent à 0',
+            '- **5. Déduire les 3 autres, puis vérifier** : première = réseau + 1, broadcast = réseau + pas − 1, dernière = broadcast − 1 (les +1 / −1 toujours sur le 4e octet). **VÉRIF** : l’adresse de départ est entre le réseau et le broadcast',
+          ].join('\n'),
+        ),
+        pre([`4e octet : ${pasChain(25, 3)}`, `3e octet : ${pasChain(17, 2)}`]),
+        el('h3', { text: 'Les erreurs à surveiller' }),
+        renderMarkdown(
+          [
+            '- **Diviser par le masque** (252, 240, 224…) au lieu du pas (4, 16, 32…) : diviser par un nombre à 3 chiffres, c’est raté',
+            '- **Arrondir** 2,68 en 3 : on tronque toujours vers le bas, même à 2,99',
+            '- **Changer de pas** en cours de route : un seul pas par exercice',
+            '- **2^(32 − préfixe) sous /24** : donne 512 ou 1024, inutilisable dans un octet ; `256 − masque` marche partout',
+            '- **Calculer sur le 4e octet** alors que le masque coupe le 3e',
+            '- **/25 est un piège** : pas et masque valent tous les deux 128, diviser par le masque y marche par coïncidence',
           ].join('\n'),
         ),
       ),

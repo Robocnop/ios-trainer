@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Device } from '../src/engine/device';
 import { Session } from '../src/engine/session';
+import { analyse, octetOf, parseCidr } from '../src/ipcalc/calc';
 import { checkAnswers, fieldOk, generateQuestion, generateSeries, QTYPES, type QType } from '../src/ipcalc/questions';
 
 const SEEDS = Array.from({ length: 300 }, (_, i) => 1 + i * 7919);
@@ -30,6 +31,43 @@ describe('questions de calcul IP générées', () => {
     }
     // Assez de variété pour ne presque jamais retomber sur la même question.
     expect(statements.size).toBeGreaterThan(['binaire', 'plage', 'prefixe'].includes(type) ? 100 : 250);
+  });
+
+  it.each(QTYPES.map((t) => t.id))('%s : méthode du pas, mêmes questions et réponses acceptées', (type: QType) => {
+    for (const seed of SEEDS.slice(0, 100)) {
+      const a = generateQuestion(type, seed);
+      const b = generateQuestion(type, seed, 'pas');
+      expect(b.statement).toBe(a.statement);
+      expect(b.fields.map((f) => f.answer)).toEqual(a.fields.map((f) => f.answer));
+      expect(b.explanation.length).toBeGreaterThan(0);
+      expect(checkAnswers(b, Object.fromEntries(b.fields.map((f) => [f.id, f.answer]))).every((r) => r.ok)).toBe(true);
+    }
+  });
+
+  it('méthode du pas : indices sur l’arrondi et la division par le masque', () => {
+    let rounded = 0;
+    let byMask = 0;
+    for (const seed of SEEDS) {
+      const q = generateQuestion('analyse', seed, 'pas');
+      const c = parseCidr(q.calc!) as { ip: number; prefix: number };
+      const a = analyse(c.ip, c.prefix);
+      if (a.prefix % 8 === 0) continue;
+      const net = q.fields.find((f) => f.id === 'network')!;
+      const parts = net.answer.split('.').map(Number);
+      const ipO = octetOf(a.ip, a.octet);
+      const maskO = 256 - a.block;
+      if (a.blockEnd < 255) {
+        expect(net.hint!([...parts.slice(0, a.octet), a.blockStart + a.block, ...parts.slice(a.octet + 1)].join('.'))).toMatch(/arrondi/);
+        rounded++;
+      }
+      const byM = Math.floor(ipO / maskO) * maskO;
+      if (maskO !== a.block && byM !== a.blockStart && byM !== a.blockStart + a.block && byM !== ipO) {
+        expect(net.hint!([...parts.slice(0, a.octet), byM, ...parts.slice(a.octet + 1)].join('.'))).toMatch(/divisé par le masque/);
+        byMask++;
+      }
+    }
+    expect(rounded).toBeGreaterThan(50);
+    expect(byMask).toBeGreaterThan(20);
   });
 
   it('les indices pointent l’étape fautive', () => {
