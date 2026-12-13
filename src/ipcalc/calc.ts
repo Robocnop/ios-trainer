@@ -229,6 +229,80 @@ export function analyse(ip: number, prefix: number): Analysis {
   };
 }
 
+/* ---------- Méthode du pas (5 étapes) ---------- */
+
+export type CalcMethod = 'bloc' | 'pas';
+
+export const METHODS: { id: CalcMethod; label: string; detail: string }[] = [
+  { id: 'bloc', label: 'Octet intéressant', detail: 'Méthode du cours : taille de bloc = 256 − masque, puis le multiple de bloc inférieur ou égal.' },
+  { id: 'pas', label: 'Méthode du pas', detail: 'En 5 étapes : le pas par doublement depuis /30, masque = 256 − pas, octet ÷ pas tronqué × pas, puis vérification.' },
+];
+
+const fmtDiv = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+
+/** Doublement du pas depuis /30 (ou la fin de l'octet de travail) jusqu'au préfixe : « /30=4 /29=8 /28=16 ». */
+export function pasChain(prefix: number, octet: number): string {
+  const top = 8 * (octet + 1);
+  const parts: string[] = [];
+  for (let p = Math.min(30, top - 1); p >= prefix; p--) parts.push(`/${p}=${2 ** (top - p)}`);
+  return parts.join(' ');
+}
+
+/** Étapes de la méthode du pas : pas, masque, octet de travail, réseau, puis les 3 autres adresses et la vérification. */
+export function stepsPas(a: Analysis): Step[] {
+  const { prefix, octet, block: pas, ip, mask, network, broadcast, first, last, blockStart, blockEnd } = a;
+  if (prefix >= 31) {
+    return [
+      { titre: 'Cas particulier', detail: prefix === 32 ? '/32 : une seule adresse, pas de calcul.' : `/31 : lien point à point, les deux adresses ${fmtIp(network)} et ${fmtIp(broadcast)} sont utilisables.` },
+    ];
+  }
+  const ipO = octetOf(ip, octet);
+  const maskO = octetOf(mask, octet);
+  const head = [0, 1, 2, 3].slice(0, octet).map((i) => octetOf(ip, i));
+  const verif = `VÉRIF : ${blockStart} ≤ ${ipO} ≤ ${blockEnd} ✓`;
+  const hosts: Step = { titre: 'Hôtes utilisables', detail: `2^${a.hostBits} − 2 = ${a.usable.toLocaleString('fr-FR')}.` };
+  if (prefix % 8 === 0) {
+    return [
+      { titre: 'Trouver le pas', detail: `/${prefix} tombe pile sur une frontière d'octet : pas de 256, aucun calcul.` },
+      { titre: 'Écrire le masque', detail: `${fmtIp(mask)} : que des 255 et des 0.` },
+      { titre: 'Repérer l’octet de travail', detail: 'Aucun : les octets à 255 se recopient, ceux à 0 disparaissent.' },
+      { titre: 'Trouver le réseau', detail: `${fmtIp(network)} : octets recopiés, 0 derrière.` },
+      { titre: 'Déduire les 3 autres, puis vérifier', detail: `Première ${fmtIp(first)}, broadcast ${fmtIp(broadcast)} (255 derrière), dernière ${fmtIp(last)}.` },
+      hosts,
+    ];
+  }
+  const top = 8 * (octet + 1);
+  const chain = pasChain(prefix, octet);
+  const q = Math.floor(ipO / pas);
+  const last4 = octet === 3;
+  return [
+    {
+      titre: 'Trouver le pas',
+      detail: last4
+        ? `Pars de 4 pour /30 et double à chaque cran : ${chain} → pas = ${pas}.`
+        : `/${top}=256 : l'octet est plein, on change d'octet et on repart à 2 : ${chain} → pas = ${pas}.`,
+    },
+    { titre: 'Écrire le masque', detail: `256 − ${pas} = ${maskO}, posé dans le ${octetName(octet)} : ${fmtIp(mask)}.` },
+    {
+      titre: 'Repérer l’octet de travail',
+      detail: `Le seul octet du masque ni 255 ni 0 : le ${octetName(octet)}. Je calcule sur ${ipO}${head.length ? ` ; ${head.join('.')} se recopie` : ''}${last4 ? '' : ', les octets suivants ne servent à rien'}.`,
+    },
+    {
+      titre: 'Trouver le réseau',
+      detail: `${ipO} ÷ ${pas} = ${fmtDiv(ipO / pas)} → ${q} (tronquer, jamais arrondir) → ${q} × ${pas} = ${blockStart}. Réseau = ${fmtIp(network)}. On divise par le pas, jamais par le masque.`,
+    },
+    {
+      titre: 'Déduire les 3 autres, puis vérifier',
+      detail: last4
+        ? `Première = ${blockStart} + 1 = ${blockStart + 1} ; broadcast = ${blockStart} + ${pas} − 1 = ${blockEnd} ; dernière = ${blockEnd} − 1 = ${blockEnd - 1}. ${verif}`
+        : `Bornes du ${octetName(octet)} : ${blockStart} + ${pas} − 1 = ${blockEnd}. Première ${fmtIp(first)} (+1 sur le 4e octet), broadcast ${fmtIp(broadcast)} (255 derrière), dernière ${fmtIp(last)}. ${verif}`,
+    },
+    hosts,
+  ];
+}
+
+export const stepsFor = (a: Analysis, m: CalcMethod): Step[] => (m === 'pas' ? stepsPas(a) : a.steps);
+
 /* ---------- Dimensionnement (§5, §7) ---------- */
 
 /** Préfixe le plus long offrant au moins `hosts` hôtes utilisables (2^h − 2). */
